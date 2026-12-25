@@ -1900,6 +1900,7 @@ impl RetroCore for LibretroCore {
     }
     fn reset(&mut self) {
         let (true, Some(reset)) = (self.loaded, self.api.reset) else { return };
+        self.host.audio.clear();
         let _a = Active::bind(&mut self.host);
         unsafe { reset() };
     }

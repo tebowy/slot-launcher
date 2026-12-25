@@ -454,6 +454,7 @@ mod linked;
 mod ahead;
 mod options;
 mod saves;
+mod reset;
 mod n64;
 mod arcade_pad;
 mod transfer_pak;
