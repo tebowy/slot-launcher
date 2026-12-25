@@ -1460,6 +1460,13 @@ impl RetroCore for LibretroCore {
         self.run_frame_linked(input, ButtonMask(self.host.port2));
     }
 
+    fn reset(&mut self) {
+        if !self.loaded { return; }
+        self.host.audio.clear();
+        let _a = Active::bind(&mut self.host);
+        unsafe { (self.api.reset)() };
+    }
+
     fn set_pointer(&mut self, x: i16, y: i16, pressed: bool) {
         let held = self.host.pointer.2;
         if !pressed && held && !self.host.pd.pointer_read {

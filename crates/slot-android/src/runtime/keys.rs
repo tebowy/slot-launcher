@@ -393,6 +393,7 @@ impl Engine {
                         Some(PauseRow::Cheats) if !linked && !relaunch => self.open_cheats(),
                         Some(PauseRow::Settings) if !relaunch =>
                             self.overlay = ShelfOverlay::PauseSettings { row: 0 },
+                        Some(PauseRow::Reset) if !linked && !relaunch => self.reset_running_game(),
                         _ => {}
                     },
                     97 => if !relaunch {
@@ -402,6 +403,26 @@ impl Engine {
                 }
             }
         }
+    }
+
+    /// Game Menu > Reset: start the game over and return to it at once.
+    fn reset_running_game(&mut self) {
+        let Some(game) = self.game.as_mut() else { return };
+        if let Err(error) = game.reset() {
+            set_message(error);
+            return;
+        }
+        self.frame_blend.reset();
+        self.reset_time_controls();
+        self.game_accum = 0.0;
+        self.ra_clock.reset();
+        self.ra_sync_steps.reset();
+        self.frame_delay.reset();
+        self.ra_resampler.reset();
+        self.home_pcm_resampler.reset();
+        self.buttons = 0;
+        AUDIO.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.overlay = ShelfOverlay::None;
     }
 
     /// The settings pages opened from the game menu.

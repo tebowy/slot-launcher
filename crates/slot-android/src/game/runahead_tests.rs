@@ -21,6 +21,7 @@ struct Calls {
     port2_predicted: Vec<u16>,
     // The game ended itself (libretro's SHUTDOWN).
     shut_down: bool,
+    resets: usize,
 }
 struct CoreFixture {
     frame: u32,
@@ -51,6 +52,12 @@ impl RetroCore for CoreFixture {
         calls.port2_real.push(self.port2);
         drop(calls);
         self.step();
+    }
+    fn reset(&mut self) {
+        self.calls.lock().unwrap().resets += 1;
+        self.frame = 0;
+        self.mixer = 0;
+        self.pcm.clear();
     }
     fn run_speculative_frame(&mut self, input: ButtonMask) {
         let mut calls = self.calls.lock().unwrap();
@@ -554,6 +561,43 @@ fn ejecting_without_a_state_after_saving_in_game_retires_the_older_auto_state() 
     assert!(game.advance(ButtonMask::X, true, false));
     assert_eq!(game.save_for_eject(false), Ok(true));
     assert!(marker.exists());
+}
+
+#[test]
+fn reset_restarts_the_core_and_clears_every_speculative_timeline() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut game, calls) = session(root.path(), Failure::None);
+    for _ in 0..12 { assert!(game.advance(ButtonMask::A, false, true)); }
+    game.prepare_runahead(ButtonMask::A, false, 2);
+    assert!(!game.frame().is_empty());
+    assert!(!game.runahead_state.is_empty());
+    game.preempt.set_frames(2);
+    assert!(game.advance(ButtonMask::A, false, true));
+    game.rewind.push(vec![9; 8]);
+    game.rewind.push(vec![8; 8]);
+    game.pending_undo = Some((Instant::now(), PendingUndo::Loaded { prior: vec![1] }));
+
+    game.reset().unwrap();
+
+    assert_eq!(calls.lock().unwrap().resets, 1);
+    assert!(game.runahead_video.is_empty());
+    assert!(game.runahead_state.is_empty());
+    assert!(game.preempt.frames() == 2 && !game.preempt.needs_rollback((1, false)));
+    assert_eq!(game.rewind_fill(), 0);
+    assert!(game.rewind.pop().is_none());
+    assert!(game.pending_undo.is_none());
+    assert_eq!((game.frame_count, game.rewind_frames), (0, 0));
+    assert!(game.advance(0, false, false));
+    assert_eq!(game.frame(), 1u32.to_le_bytes());
+}
+
+#[test]
+fn reset_is_refused_when_multiplayer_requires_a_relaunch() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut game, calls) = session(root.path(), Failure::None);
+    game.link_touched = true;
+    assert!(game.reset().is_err());
+    assert_eq!(calls.lock().unwrap().resets, 0);
 }
 
 #[test]

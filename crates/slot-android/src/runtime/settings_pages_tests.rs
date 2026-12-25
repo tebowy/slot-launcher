@@ -78,8 +78,12 @@ fn a_paused_game_offers_only_what_its_core_does() {
         assert!(!cheats_offered(platform), "{platform:?}");
         let rows = pause_rows_with(false, false, multiplayer_offered(platform), cheats_offered(platform));
         assert!(!rows.contains(&PauseRow::Cheats) && rows.contains(&PauseRow::SaveEject));
+        assert!(rows.contains(&PauseRow::Reset), "{platform:?}");
     }
     assert!(pause_rows_with(false, false, true, true).contains(&PauseRow::Cheats));
+    assert!(pause_rows_with(false, false, true, true).contains(&PauseRow::Reset));
+    assert!(!pause_rows_with(true, false, true, true).contains(&PauseRow::Reset));
+    assert!(!pause_rows_with(false, true, true, true).contains(&PauseRow::Reset));
     // The PC Engine's, on Beetle PCE Fast (3.2.2).
     assert!(cheats_offered(Platform::Pce));
     assert!(core_cheats_offered(Platform::Pce, Core::BeetlePceFast));

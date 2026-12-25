@@ -1,6 +1,23 @@
 use slot_retro::{ButtonMask, MockCore, RetroCore};
 
 #[test]
+fn reset_restarts_the_picture_but_keeps_the_battery() {
+    let mut c = MockCore::new();
+    c.load(std::path::Path::new("unused")).unwrap();
+    let start = c.video_xrgb8888().to_vec();
+    let battery = vec![7u8; 8 * 1024];
+    c.load_save_ram(&battery).unwrap();
+    for _ in 0..10 {
+        c.run_frame(ButtonMask::default());
+    }
+    assert_ne!(c.video_xrgb8888(), &start[..]);
+    c.reset();
+    assert_eq!(c.video_xrgb8888(), &start[..]);
+    assert_eq!(c.save_ram().unwrap(), battery);
+    assert!(c.take_audio().is_empty());
+}
+
+#[test]
 fn mock_core_round_trips_state() {
     let mut c = MockCore::new();
     c.load(std::path::Path::new("unused")).unwrap();

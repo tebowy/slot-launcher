@@ -119,6 +119,9 @@ pub trait RetroCore: Send {
     }
     fn load(&mut self, rom: &Path) -> Result<(), CoreError>;
     fn run_frame(&mut self, input: ButtonMask);
+    /// Restart the running game from its beginning (libretro's `retro_reset`),
+    /// keeping battery SRAM in memory.
+    fn reset(&mut self) {}
     /// A speculative video-only frame. Wrappers must not dispatch gameplay events,
     /// achievements or save notifications from this provisional timeline.
     fn run_speculative_frame(&mut self, input: ButtonMask) {

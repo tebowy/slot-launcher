@@ -701,7 +701,7 @@ enum ShelfOverlay {
     Apps,
 }
 
-const MENU_TEXT: [&str; 203] = [
+const MENU_TEXT: [&str; 204] = [
     "MENU",                             // 0
     "Library",                          // 1
     "Cart Studio",                      // 2
@@ -910,6 +910,7 @@ const MENU_TEXT: [&str; 203] = [
     "In Recent Apps",                     // 200, Android: games in Android's recent apps
     "Slot Cap Press",                     // 201, Android: the slot cap pressed over a game
     "Slot Cap Hold",                      // 202, Android: the slot cap held, and SELECT+START
+    "Reset Game",                         // 203, in-game menu: restart the game from the title
 ];
 
 /// Settings > Systems, top to bottom: the shelves' own order.
@@ -4139,10 +4140,10 @@ fn link_mode_can_switch(core: Core, chosen: LinkKind, code: &str,
 /// These rows are modelled by *action*, not by a hardcoded screen index.
 /// It prevents a linked session from routing "Save & Eject" to "Resume".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PauseRow { Resume, States, Multiplayer, Cheats, Settings, SaveEject }
+enum PauseRow { Resume, States, Multiplayer, Cheats, Settings, SaveEject, Reset }
 const SOLO_PAUSE_ROWS: &[PauseRow] = &[
     PauseRow::Resume, PauseRow::States, PauseRow::Multiplayer, PauseRow::Cheats,
-    PauseRow::Settings, PauseRow::SaveEject,
+    PauseRow::Settings, PauseRow::SaveEject, PauseRow::Reset,
 ];
 const LINK_PAUSE_ROWS: &[PauseRow] = &[
     PauseRow::Resume, PauseRow::Multiplayer, PauseRow::Settings,
@@ -4158,16 +4159,17 @@ const RELAUNCH_PAUSE_ROWS: &[PauseRow] = &[
 /// network), the Neo Geo Pocket, the WonderSwan, the Lynx, the Pokemon mini.
 const SOLO_ONLY_PAUSE_ROWS: &[PauseRow] = &[
     PauseRow::Resume, PauseRow::States, PauseRow::Cheats,
-    PauseRow::Settings, PauseRow::SaveEject,
+    PauseRow::Settings, PauseRow::SaveEject, PauseRow::Reset,
 ];
 /// Neither Multiplayer nor Cheats: the Neo Geo Pocket, the Lynx, the
 /// Pokemon mini and PICO-8, whose cores apply no cheats (3.2.0-beta11).
 const PLAIN_PAUSE_ROWS: &[PauseRow] = &[
     PauseRow::Resume, PauseRow::States, PauseRow::Settings, PauseRow::SaveEject,
+    PauseRow::Reset,
 ];
 const SOLO_NO_CHEATS_PAUSE_ROWS: &[PauseRow] = &[
     PauseRow::Resume, PauseRow::States, PauseRow::Multiplayer,
-    PauseRow::Settings, PauseRow::SaveEject,
+    PauseRow::Settings, PauseRow::SaveEject, PauseRow::Reset,
 ];
 fn multiplayer_offered(platform: Platform) -> bool {
     !matches!(platform, Platform::Gg | Platform::Ngp | Platform::Ws | Platform::Lynx | Platform::Pokemini
@@ -4247,6 +4249,7 @@ fn pause_row_text(row: PauseRow, requires_relaunch: bool) -> usize {
         PauseRow::Settings => 25,
         PauseRow::SaveEject if requires_relaunch => 78,
         PauseRow::SaveEject => 21,
+        PauseRow::Reset => 203,
     }
 }
 

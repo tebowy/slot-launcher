@@ -382,6 +382,7 @@ mod linked;
 mod ahead;
 mod options;
 mod saves;
+mod reset;
 
 pub struct GameSession {
     /// An incompatible FBNeo auto-state was kept aside; notify on CRT-on.

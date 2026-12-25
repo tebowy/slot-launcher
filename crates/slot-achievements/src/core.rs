@@ -99,6 +99,9 @@ impl RetroCore for Tracked {
         self.core.run_frame(input);
         self.snapshot();
     }
+    fn reset(&mut self) {
+        self.core.reset();
+    }
     fn run_speculative_frame(&mut self, input: ButtonMask) {
         // Run-Ahead must never earn speculative RetroAchievements awards,
         // enqueue frames, or advance the persistent award journal.

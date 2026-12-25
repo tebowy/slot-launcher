@@ -195,7 +195,7 @@ fn paused_game_controls_inherit_globals_until_overridden() {
 fn eject_to_play_solo_is_an_action_not_a_noop() {
     assert_eq!(pause_rows(false,false,true),
         &[PauseRow::Resume,PauseRow::States,PauseRow::Multiplayer,
-            PauseRow::Cheats,PauseRow::Settings,PauseRow::SaveEject]);
+            PauseRow::Cheats,PauseRow::Settings,PauseRow::SaveEject,PauseRow::Reset]);
     assert_eq!(pause_rows(true,false,true),
         &[PauseRow::Resume,PauseRow::Multiplayer,PauseRow::Settings,
             PauseRow::SaveEject]);
@@ -212,6 +212,11 @@ fn eject_to_play_solo_is_an_action_not_a_noop() {
     assert!(!game_menu_ejects(0,true,false));
     assert_eq!(pause_row_text(PauseRow::SaveEject,true),78);
     assert_eq!(pause_row_text(PauseRow::Settings,false),25);
+    assert_eq!(pause_row_text(PauseRow::Reset,false),203);
+    assert_eq!(MENU_TEXT[pause_row_text(PauseRow::Reset,false)],"Reset Game");
+    assert_eq!(pause_rows(false,false,true).len(),7);
+    assert!(!pause_rows(true,false,true).contains(&PauseRow::Reset));
+    assert!(!pause_rows(false,true,true).contains(&PauseRow::Reset));
     assert!(!pause_rows(true,false,true).contains(&PauseRow::States));
     // A system with no Multiplayer shows no Multiplayer row at all.
     assert!(!pause_rows(false,false,false).contains(&PauseRow::Multiplayer));
