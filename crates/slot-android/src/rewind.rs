@@ -77,6 +77,13 @@ impl Rewind {
         self.deltas.len() + usize::from(self.cur.is_some())
     }
 
+    pub fn clear(&mut self) {
+        self.cur = None;
+        self.deltas.clear();
+        self.bytes = 0;
+        self.scratch.clear();
+    }
+
     pub fn fill(&self) -> u8 {
         if self.budget == 0 {
             return 0;
@@ -93,6 +100,7 @@ pub struct RewindThread {
 enum Msg {
     Push(Vec<u8>),
     Pop(std::sync::mpsc::SyncSender<Option<Vec<u8>>>),
+    Clear(std::sync::mpsc::SyncSender<()>),
 }
 
 impl RewindThread {
@@ -114,6 +122,11 @@ impl RewindThread {
                             let out = rewind.pop();
                             published.store(rewind.fill(), std::sync::atomic::Ordering::Relaxed);
                             let _ = reply.send(out);
+                        }
+                        Msg::Clear(reply) => {
+                            rewind.clear();
+                            published.store(0, std::sync::atomic::Ordering::Relaxed);
+                            let _ = reply.send(());
                         }
                     }
                 }
@@ -138,6 +151,13 @@ impl RewindThread {
             return None;
         }
         rx.recv().ok().flatten()
+    }
+
+    pub fn clear(&self) {
+        let (reply, done) = std::sync::mpsc::sync_channel(0);
+        if self.tx.send(Msg::Clear(reply)).is_ok() {
+            let _ = done.recv();
+        }
     }
 
     pub fn fill(&self) -> u8 {

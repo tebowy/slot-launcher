@@ -809,6 +809,43 @@ fn ejecting_without_a_state_after_saving_in_game_retires_the_older_auto_state() 
 }
 
 #[test]
+fn reset_restarts_the_core_and_clears_every_speculative_timeline() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut game, calls) = session(root.path(), Failure::None);
+    for _ in 0..12 { assert!(game.advance(ButtonMask::A, false, true)); }
+    game.prepare_runahead(ButtonMask::A, false, 2);
+    assert!(!game.frame().is_empty());
+    assert!(!game.runahead_state.is_empty());
+    game.preempt.set_frames(2);
+    assert!(game.advance(ButtonMask::A, false, true));
+    game.rewind.push(vec![9; 8]);
+    game.rewind.push(vec![8; 8]);
+    game.pending_undo = Some((Instant::now(), PendingUndo::Loaded { prior: vec![1] }));
+
+    game.reset().unwrap();
+
+    assert_eq!(calls.lock().unwrap().resets, 1);
+    assert!(game.runahead_video.is_empty());
+    assert!(game.runahead_state.is_empty());
+    assert!(game.preempt.frames() == 2 && !game.preempt.needs_rollback((1, false)));
+    assert_eq!(game.rewind_fill(), 0);
+    assert!(game.rewind.pop().is_none());
+    assert!(game.pending_undo.is_none());
+    assert_eq!((game.frame_count, game.rewind_frames), (0, 0));
+    assert!(game.advance(0, false, false));
+    assert_eq!(game.frame(), 1u32.to_le_bytes());
+}
+
+#[test]
+fn reset_is_refused_when_multiplayer_requires_a_relaunch() {
+    let root = tempfile::tempdir().unwrap();
+    let (mut game, calls) = session(root.path(), Failure::None);
+    game.link_touched = true;
+    assert!(game.reset().is_err());
+    assert_eq!(calls.lock().unwrap().resets, 0);
+}
+
+#[test]
 fn a_game_that_shut_itself_down_starts_afresh_next_time() {
     let root = tempfile::tempdir().unwrap();
     let marker = root.path().join("test.mgba.state-stale.once");
