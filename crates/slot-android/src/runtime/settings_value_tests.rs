@@ -65,6 +65,18 @@ fn every_game_screen_has_one_order_and_only_distinct_ratios() {
 }
 
 #[test]
+fn smart_frame_blending_shows_its_own_value_on_the_game_boy_systems() {
+    let mut s = Settings::default();
+    for platform in [Platform::Gba, Platform::Gbc, Platform::Gb] {
+        let key = Settings::blending_key(platform);
+        *s.blending_mut(platform) = crate::settings::Blending::MixSmart;
+        let value = setting_face(key, &s, &s, &EmulationProfile::from_settings(&s),
+            platform, VideoMode::Aspect, &Platform::ALL.map(|p| Some(Core::default_for(p)))).unwrap();
+        assert_eq!(SETTING_VALUE_NAMES[value], "SMART", "{platform:?}");
+    }
+}
+
+#[test]
 fn pokemini_frame_blending_comes_second_to_last() {
     let keys = Engine::system_page_keys(Platform::Pokemini);
     let at = |key| keys.iter().position(|&k| k == key).unwrap();
