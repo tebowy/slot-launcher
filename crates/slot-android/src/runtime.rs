@@ -966,7 +966,7 @@ fn test_carts() -> Vec<slot_store::Cart> {
 /// SETTING_VALUE_NAMES' "OFF".
 const OFF_VALUE: usize = 5;
 /// Every Settings value face, by index: setting_face gives these indices.
-const SETTING_VALUE_NAMES: [&str; 247] = ["2×", "3×", "4×", "6×", "ON", "OFF",
+const SETTING_VALUE_NAMES: [&str; 248] = ["2×", "3×", "4×", "6×", "ON", "OFF",
                               "LCD3x", "Grid", "Dot", "Simpletex",
                               "STANDARD", "RESPONSIVE", "1 FRAME", "2 FRAMES",
                               "DISPLAY SYNC", "TURBO A/B", "A/B",
@@ -1058,6 +1058,8 @@ const SETTING_VALUE_NAMES: [&str; 247] = ["2×", "3×", "4×", "6×", "ON", "OFF
                                // In Recent Apps' two (Siham 2026-12-11), then
                                // Slot Cap Press's NONE (3.5.0-rc1).
                                "KEEP OPEN", "CLOSE GAME", "OTHER APP", "SHOW", "HIDE", "NONE",
+                               // Frame Blending's Smart (mGBA's mix_smart).
+                               "SMART",
                                // CART_SHADOW_VALUES: Interface > Cart Shadow's levels after OFF.
                                "SOFT", "MEDIUM", "STRONG",
                                // RG Rotate (ROTATE_VALUES on): keep these 21 last.
@@ -1128,6 +1130,8 @@ fn pokedaisy_view_value(view: crate::pokedaisy_view::View) -> usize {
 const LID_DROP: f32 = 0.10;
 /// How strong a lifted lid's shadow is next to the cart's own on the shelf.
 const LID_SHADOW: f32 = 0.5;
+/// Frame Blending's SMART in SETTING_VALUE_NAMES, just before Cart Shadow's.
+const SMART_BLENDING_VALUE: usize = SETTING_VALUE_NAMES.len() - 21 - 3 - 1;
 /// Interface > Cart Shadow's SOFT, MEDIUM and STRONG in SETTING_VALUE_NAMES, just
 /// before the RG Rotate values.
 const CART_SHADOW_VALUES: usize = SETTING_VALUE_NAMES.len() - 21 - 3;
@@ -1495,6 +1499,7 @@ fn setting_face(key: usize, settings: &Settings, scoped: &Settings,
             match scoped.blending_for(Settings::blending_platform(key)?) {
                 crate::settings::Blending::Off => 5,
                 crate::settings::Blending::Mix => 96,
+                crate::settings::Blending::MixSmart => SMART_BLENDING_VALUE,
                 crate::settings::Blending::Ghosting => 97,
             }
         }

@@ -2,6 +2,26 @@
 //! core options, PokeDaisy's view, blending, sun, motion and rumble.
 use super::*;
 
+/// The core option for a Frame Blending choice, where the core has one.
+/// Gambatte has no Smart; its Simple (Mix) is the closest it offers.
+fn frame_blending_option(core: Core, blending: crate::settings::Blending)
+    -> Option<(&'static str, &'static str)>
+{
+    use crate::settings::Blending::{Ghosting, Mix, MixSmart, Off};
+    match (core, blending) {
+        (Core::Mgba, Off) => Some(("mgba_interframe_blending", "OFF")),
+        (Core::Mgba, Mix) => Some(("mgba_interframe_blending", "mix")),
+        (Core::Mgba, MixSmart) => Some(("mgba_interframe_blending", "mix_smart")),
+        (Core::Mgba, Ghosting) => Some(("mgba_interframe_blending", "lcd_ghosting")),
+        (Core::Gambatte, Off) => Some(("gambatte_mix_frames", "disabled")),
+        (Core::Gambatte, Mix | MixSmart) => Some(("gambatte_mix_frames", "mix")),
+        (Core::Gambatte, Ghosting) => Some(("gambatte_mix_frames", "lcd_ghosting")),
+        (Core::Gpsp, Off) => Some(("gpsp_frame_mixing", "disabled")),
+        (Core::Gpsp, _) => Some(("gpsp_frame_mixing", "enabled")),
+        _ => None,
+    }
+}
+
 impl GameSession {
     /// The cheats turned on for this game.
     pub fn cheats(&self) -> &[crate::cheats::Cheat] { &self.cheats }
@@ -217,23 +237,14 @@ impl GameSession {
     }
 
     /// Frame Blending, as slot. original: the Game Boy cores mix frames
-    /// themselves (gpSP has no Ghosting: Mix instead); the others leave
-    /// it to slot. (slot_blending). Calls with an unchanged value cost nothing.
+    /// themselves (gpSP has no Ghosting: Mix instead; Gambatte has no
+    /// Smart: Mix instead); the others leave it to slot. (slot_blending).
+    /// Calls with an unchanged value cost nothing.
     pub fn set_frame_blending(&mut self, blending: crate::settings::Blending) {
-        use crate::settings::Blending::{Ghosting, Mix, Off};
+        use crate::settings::Blending::{Ghosting, Mix, MixSmart, Off};
         if self.blending == Some(blending) { return; }
         self.blending = Some(blending);
-        let option = match (self.core_kind, blending) {
-            (Core::Mgba, Off) => Some(("mgba_interframe_blending", "OFF")),
-            (Core::Mgba, Mix) => Some(("mgba_interframe_blending", "mix")),
-            (Core::Mgba, Ghosting) => Some(("mgba_interframe_blending", "lcd_ghosting")),
-            (Core::Gambatte, Off) => Some(("gambatte_mix_frames", "disabled")),
-            (Core::Gambatte, Mix) => Some(("gambatte_mix_frames", "mix")),
-            (Core::Gambatte, Ghosting) => Some(("gambatte_mix_frames", "lcd_ghosting")),
-            (Core::Gpsp, Off) => Some(("gpsp_frame_mixing", "disabled")),
-            (Core::Gpsp, _) => Some(("gpsp_frame_mixing", "enabled")),
-            _ => None,
-        };
+        let option = frame_blending_option(self.core_kind, blending);
         match option {
             Some((key, value)) => {
                 self.slot_blending = crate::frame_blend::Mode::Off;
@@ -241,7 +252,7 @@ impl GameSession {
             }
             None => self.slot_blending = match blending {
                 Off => crate::frame_blend::Mode::Off,
-                Mix => crate::frame_blend::Mode::Mix,
+                Mix | MixSmart => crate::frame_blend::Mode::Mix,
                 Ghosting => crate::frame_blend::Mode::Ghosting,
             },
         }
@@ -319,5 +330,25 @@ impl GameSession {
 
     pub fn take_rumble_peak(&self) -> u16 {
         self.core.rumble().take_peak()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::Blending;
+
+    #[test]
+    fn mgba_offers_smart_frame_blending_and_gambatte_uses_simple() {
+        assert_eq!(frame_blending_option(Core::Mgba, Blending::MixSmart),
+            Some(("mgba_interframe_blending", "mix_smart")));
+        assert_eq!(frame_blending_option(Core::Mgba, Blending::Mix),
+            Some(("mgba_interframe_blending", "mix")));
+        assert_eq!(frame_blending_option(Core::Gambatte, Blending::MixSmart),
+            Some(("gambatte_mix_frames", "mix")));
+        assert_eq!(frame_blending_option(Core::Gambatte, Blending::Ghosting),
+            Some(("gambatte_mix_frames", "lcd_ghosting")));
+        assert_eq!(frame_blending_option(Core::Gpsp, Blending::MixSmart),
+            Some(("gpsp_frame_mixing", "enabled")));
     }
 }
