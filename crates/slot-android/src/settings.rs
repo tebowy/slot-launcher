@@ -1561,7 +1561,7 @@ impl Settings {
             | BLENDING_ARCADE_KEY => {
                 let Some(platform) = Self::blending_platform(key) else { return false };
                 let blending = self.blending_mut(platform);
-                *blending = blending.step(right);
+                *blending = blending.step_on(platform, right);
             }
             66..=68 | LCD_EFFECT_GG_KEY | LCD_EFFECT_NGP_KEY | LCD_EFFECT_WS_KEY | LCD_EFFECT_LYNX_KEY => {
                 let Some(platform) = Self::lcd_effect_platform(key) else { return false };

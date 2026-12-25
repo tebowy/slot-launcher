@@ -206,6 +206,8 @@ pub enum Blending {
     #[default]
     Off,
     Mix,
+    /// Mix only where the picture flickered (mGBA's Smart).
+    MixSmart,
     /// Mix plus the fading trail of an LCD.
     Ghosting,
 }
@@ -270,9 +272,28 @@ impl LcdEffect {
 
 impl Blending {
     pub fn step(self, right: bool) -> Blending {
-        const ALL: [Blending; 3] = [Blending::Off, Blending::Mix, Blending::Ghosting];
+        const ALL: [Blending; 4] = [Blending::Off, Blending::Mix, Blending::MixSmart,
+            Blending::Ghosting];
         let at = ALL.iter().position(|b| *b == self).unwrap_or(0);
-        ALL[if right { (at + 1) % 3 } else { (at + 2) % 3 }]
+        ALL[if right { (at + 1) % 4 } else { (at + 3) % 4 }]
+    }
+
+    /// Smart blending is mGBA's; the Game Boy systems have it, the others
+    /// have no core with a per-pixel mix.
+    pub fn smart_offered(platform: slot_store::Platform) -> bool {
+        matches!(platform, slot_store::Platform::Gba | slot_store::Platform::Gbc
+            | slot_store::Platform::Gb)
+    }
+
+    /// A step through the modes this system's cores offer: Smart is
+    /// skipped where mGBA can run.
+    pub fn step_on(self, platform: slot_store::Platform, right: bool) -> Blending {
+        if Self::smart_offered(platform) || !matches!(self, Blending::Off | Blending::Mix | Blending::Ghosting) {
+            return self.step(right);
+        }
+        let mut next = self.step(right);
+        if next == Blending::MixSmart { next = next.step(right); }
+        next
     }
 }
 

@@ -1242,6 +1242,31 @@ fn pokedaisy_games_start_from_sihams_values() {
 }
 
 #[test]
+fn smart_frame_blending_is_offered_on_the_game_boy_systems_only() {
+    use slot_store::Platform::*;
+    for platform in [Gba, Gbc, Gb] {
+        let mut s = Settings::default();
+        let key = Settings::blending_key(platform);
+        assert_eq!(s.blending_for(platform), Blending::Off);
+        assert!(s.change(key, true) && s.blending_for(platform) == Blending::Mix);
+        assert!(s.change(key, true) && s.blending_for(platform) == Blending::MixSmart);
+        assert_eq!(serde_json::to_string(&s.blending_for(platform)).unwrap(), "\"MixSmart\"");
+        let restored: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(restored.blending_for(platform), Blending::MixSmart);
+        assert!(s.change(key, true) && s.blending_for(platform) == Blending::Ghosting);
+        assert!(s.change(key, true) && s.blending_for(platform) == Blending::Off);
+    }
+    for platform in [Nes, Snes, Md, Sms, Gg, Ngp, Ws, Lynx, Pokemini, Pico8, NeoGeo, Pce] {
+        let mut s = Settings::default();
+        let key = Settings::blending_key(platform);
+        for _ in 0..4 {
+            assert!(s.change(key, true));
+            assert_ne!(s.blending_for(platform), Blending::MixSmart, "{platform:?}");
+        }
+    }
+}
+
+#[test]
 fn the_old_gbc_green_default_moves_to_twb64_game_com_once() {
     let dir = std::env::temp_dir().join(format!("slot-konkr-twb64-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();

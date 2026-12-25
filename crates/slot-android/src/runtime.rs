@@ -1116,7 +1116,7 @@ fn test_carts() -> Vec<slot_store::Cart> {
 /// SETTING_VALUE_NAMES' "OFF".
 const OFF_VALUE: usize = 5;
 /// Every Settings value face, by index: setting_face gives these indices.
-const SETTING_VALUE_NAMES: [&str; 274] = ["2×", "3×", "4×", "6×", "ON", "OFF",
+const SETTING_VALUE_NAMES: [&str; 275] = ["2×", "3×", "4×", "6×", "ON", "OFF",
                               "LCD3x", "Grid", "Dot", "Simpletex",
                               "STANDARD", "RESPONSIVE", "1 FRAME", "2 FRAMES",
                               "DISPLAY SYNC", "TURBO A/B", "A/B",
@@ -1213,6 +1213,8 @@ const SETTING_VALUE_NAMES: [&str; 274] = ["2×", "3×", "4×", "6×", "ON", "OFF
                                "5%", "15%", "25%", "110%", "120%", "130%", "140%", "150%",
                                // FF_SOUND_VALUES: Fast Forward Sound's, before OFF.
                                "STEADY", "SPED-UP",
+                               // Frame Blending's Smart (mGBA's mix_smart).
+                               "SMART",
                                // CART_SHADOW_VALUES: Interface > Cart Shadow's levels after OFF.
                                "SOFT", "MEDIUM", "STRONG",
                                // N64_PAK_VALUES: the Nintendo 64's Pak.
@@ -1305,7 +1307,9 @@ const LID_DROP: f32 = 0.10;
 /// How strong a lifted lid's shadow is next to the cart's own on the shelf.
 const LID_SHADOW: f32 = 0.5;
 /// Fast Forward Sound's STEADY and SPED-UP in SETTING_VALUE_NAMES, then OFF.
-const FF_SOUND_VALUES: usize = CART_SHADOW_VALUES - 2;
+const FF_SOUND_VALUES: usize = CART_SHADOW_VALUES - 3;
+/// Frame Blending's SMART in SETTING_VALUE_NAMES, just before Cart Shadow's.
+const SMART_BLENDING_VALUE: usize = CART_SHADOW_VALUES - 1;
 /// Interface > Cart Shadow's SOFT, MEDIUM and STRONG in SETTING_VALUE_NAMES, just
 /// before the RG Rotate values.
 const CART_SHADOW_VALUES: usize = N64_PAK_VALUES - 3;
@@ -1739,6 +1743,7 @@ fn setting_face(key: usize, settings: &Settings, scoped: &Settings,
             match scoped.blending_for(Settings::blending_platform(key)?) {
                 crate::settings::Blending::Off => 5,
                 crate::settings::Blending::Mix => 96,
+                crate::settings::Blending::MixSmart => SMART_BLENDING_VALUE,
                 crate::settings::Blending::Ghosting => 97,
             }
         }
