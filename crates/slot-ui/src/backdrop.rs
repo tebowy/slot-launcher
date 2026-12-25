@@ -6,6 +6,18 @@ use slot_gfx::{Draw, TexId, OUT_H, out_w};
 use crate::art;
 
 const SCRIM: f32 = 0.62;
+/// Extra fanart kept on each side for the carousel parallax pan.
+const FANART_OVERSCAN: f32 = 0.10;
+
+/// Full-width texture size of a focused cart's fanart, with its overscan.
+pub fn fanart_tex_w() -> u32 {
+    (crate::native_w() as f32 * (1.0 + 2.0 * FANART_OVERSCAN)).round() as u32
+}
+
+/// Decode and cover-crop a cart's fanart with overscan for the parallax pan.
+pub fn fanart_face_native(path: &Path) -> Option<Vec<u8>> {
+    art::wallpaper_cover(path, fanart_tex_w(), crate::native_h())
+}
 
 // Directly use the bundled v1.7.0 wallpaper, not a recreated colour gradient.
 // A user-selected PNG still takes priority via wallpaper_face().
@@ -91,25 +103,54 @@ pub fn draw_ground_tinted(face: Option<TexId>, tint: f32, out: &mut Vec<Draw>) {
     }
 }
 
-pub fn draw_backdrop(face: Option<TexId>, out: &mut Vec<Draw>) {
+/// The fanart backdrop's texture window: a full-height part of the
+/// overscanned texture, shifted sideways for the carousel parallax.
+fn fanart_uv(shift: f32) -> [f32; 4] {
+    let view_w = (crate::native_w() as f32 / fanart_tex_w().max(1) as f32).clamp(0.0, 1.0);
+    let base = (1.0 - view_w) * 0.5;
+    let shift = if shift.is_finite() { shift } else { 0.0 };
+    let du = shift / out_w().max(1) as f32 * view_w;
+    let left = (base - du).clamp(0.0, 1.0 - view_w);
+    [left, 0.0, view_w, 1.0]
+}
+
+pub fn draw_backdrop(face: Option<TexId>, shift: f32, out: &mut Vec<Draw>) {
     let Some(tex) = face else {
         return;
     };
-    out.push(Draw::Tex {
-        x: 0.0,
-        y: 0.0,
-        w: out_w() as f32,
-        h: OUT_H as f32,
+    let (w, h) = (out_w() as f32, OUT_H as f32);
+    out.push(Draw::Quad {
+        corners: [[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]],
         tex,
+        uv: fanart_uv(shift),
         alpha: 1.0,
     });
     out.push(Draw::Rect {
         x: 0.0,
         y: 0.0,
-        w: out_w() as f32,
-        h: OUT_H as f32,
+        w,
+        h,
         colour: [0.0, 0.0, 0.0, SCRIM],
     });
+}
+
+#[cfg(test)]
+mod fanart_parallax_tests {
+    use super::*;
+
+    #[test]
+    fn the_backdrop_pans_with_the_carousel_within_its_overscan() {
+        let rest = fanart_uv(0.0);
+        assert!((rest[0] - (1.0 - rest[2]) * 0.5).abs() < 1e-4);
+        let right = fanart_uv(40.0);
+        let left = fanart_uv(-40.0);
+        assert!(right[0] < rest[0]);
+        assert!(left[0] > rest[0]);
+        for shift in [f32::INFINITY, f32::NAN, 1e9, -1e9] {
+            let uv = fanart_uv(shift);
+            assert!(uv[0] >= 0.0 && uv[0] + uv[2] <= 1.0 + 1e-5, "{shift}: {uv:?}");
+        }
+    }
 }
 
 #[cfg(test)]

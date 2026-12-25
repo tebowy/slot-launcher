@@ -14,6 +14,7 @@ mod link;
 mod share;
 mod ra;
 mod romm_server;
+mod artwork;
 mod apps;
 mod textures;
 

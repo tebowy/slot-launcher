@@ -42,7 +42,7 @@ Android's `Choreographer` calls `nativeDrawFrame` (`runtime/bridge/frame.rs`) on
 | `runtime/startup.rs` | `Engine::new`: the first frame's textures, the start pictures made off the GL thread. |
 | `runtime/bridge/` | The JNI entry points, one file per subject. |
 | `runtime/keys.rs`, `events.rs`, `hotkeys.rs` | What a key or an Android event does, where it happens. |
-| `runtime/carousel.rs`, `carousel_delete.rs`, `touch.rs`, `label_scene.rs` | The carts on the carousel. |
+| `runtime/carousel.rs`, `carousel_delete.rs`, `touch.rs`, `label_scene.rs`, `fanart.rs` | The carts on the carousel, their labels and the focused cart's fanart background. |
 | `runtime/shelves_grid.rs`, `library_ui.rs`, `collection_*.rs`, `organizer_ui.rs` | The Shelves page, collections, the organizer, library updates. |
 | `runtime/menu_pages.rs`, `menu_draw.rs`, `menu_look.rs`, `controls_ui.rs` | The settings pages: their rows, values and drawing. |
 | `runtime/game_options.rs`, `launch.rs`, `states_ui.rs`, `lid.rs` | A game from the engine's side: picture, options, start, Save States, RG Rotate's lid. |

@@ -156,6 +156,9 @@ internal object Romm {
     @Synchronized
     fun signOut(context: Context) {
         access = null
+        artworkMisses.clear()
+        focusedIds.clear()
+        focusedIdMisses.clear()
         file(context).delete()
         libraryFile(context).delete()
     }
@@ -505,6 +508,10 @@ internal object Romm {
     // after a restart while the server is asked again.
 
     internal val labelMisses = java.util.Collections.synchronizedSet(HashSet<String>())
+    internal val artworkMisses = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** Local shelf carts already matched to their RomM games this session. */
+    internal val focusedIds = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    internal val focusedIdMisses = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** A Game Boy family game's header, as RomLibrary reads a local ROM's. */
     class Header(val code: String, val gbTitle: String, val gbCode: String,

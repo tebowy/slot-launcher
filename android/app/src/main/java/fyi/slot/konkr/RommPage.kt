@@ -38,6 +38,8 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
     /** Downloads on their own: they start at once, even while the library
      *  is asked again. */
     private val downloader = Executors.newSingleThreadExecutor { Thread(it, "slot-romm-downloads") }
+    /** Fanart for the carts being downloaded, alongside the downloads. */
+    private val artworkWorker = Executors.newSingleThreadExecutor { Thread(it, "slot-romm-artwork") }
     /** A library load under way (one at a time). */
     @Volatile private var loading = false
     /** The list last given to the page (UI thread). */
@@ -559,6 +561,19 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
                 Toast.LENGTH_LONG).show()
             activity.chooseRomFolderForRomm()
             return
+        }
+        // The carts downloading are about to be on the shelf: fetch their
+        // fanart now so the carousel has it ready when they arrive.
+        artworkWorker.execute {
+            for (game in chosen) {
+                try {
+                    Romm.fetchArtwork(activity, game)
+                } catch (_: Romm.SignedOut) {
+                    break
+                } catch (error: Exception) {
+                    Log.w(TAG, "Artwork unavailable: ${game.file}", error)
+                }
+            }
         }
         activity.nativeRommProgress(0, chosen.size, 0)
         // The screen off or another app in front: the batch goes on.

@@ -952,6 +952,14 @@ impl Shelf {
         self.pitch(u.floor() as i32, u).max(1.0)
     }
 
+    /// How far a background layer anchored at `anchor` (a shelf scroll
+    /// position) has slid sideways with the carousel, in screen pixels:
+    /// a fraction of the carts' travel, positive to the right.
+    pub fn backdrop_shift(&self, anchor: f32) -> f32 {
+        const PARALLAX: f32 = 0.22;
+        (anchor - self.scroll) * self.pixels_per_cart() * PARALLAX
+    }
+
     /// A finger is on the shelf: it stops any motion and holds the carts.
     pub fn grab(&mut self) {
         self.held = None;
@@ -1548,6 +1556,22 @@ mod konkr_navigation_tests {
         // A taller one keeps the middle of the room above the bar.
         let tall = body_foot_y(Body::Gb(GbShell::Notched));
         assert!(tall > gba);
+    }
+
+    #[test]
+    fn a_background_layer_follows_the_carousel_at_a_parallax_depth() {
+        let mut shelf = Shelf::new((0..5).map(|i| cart(&format!("game{i}"))).collect());
+        let pitch = shelf.pixels_per_cart();
+        shelf.go_by(1);
+        let ahead = shelf.backdrop_shift(1.0);
+        assert!((ahead - pitch * 0.22).abs() < 0.001, "{ahead} vs {}", pitch * 0.22);
+        for _ in 0..120 { shelf.update(1.0 / 60.0); }
+        assert!(shelf.backdrop_shift(1.0).abs() < 0.5);
+
+        let mut shelf = Shelf::new((0..5).map(|i| cart(&format!("game{i}"))).collect());
+        shelf.drag_by(60.0);
+        let drag = shelf.backdrop_shift(0.0);
+        assert!(drag > 0.0 && drag < 60.0, "{drag}");
     }
 
     #[test]
