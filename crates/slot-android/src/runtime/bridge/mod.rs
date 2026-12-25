@@ -14,6 +14,7 @@ mod link;
 mod share;
 mod ra;
 mod romm_server;
+mod artwork;
 mod apps;
 
 // The input queue, shared by the files that queue a key or a request.

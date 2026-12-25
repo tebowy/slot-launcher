@@ -130,6 +130,8 @@ enum Input {
     ExternalReturn,
     /// The Android game handed over came back (Home, Back, or it closed).
     AndroidReturn,
+    /// The focused shelf cart's fanart: token and cached PNG path ("" none).
+    FocusedArtwork { token: u64, path: String },
     /// A folder was chosen from Library: back to the shelf, to see it fill.
     ExternalClose,
     /// Library > RomM (runtime/romm.rs): the server's games, a status (0
@@ -2147,6 +2149,8 @@ struct Engine {
     pokedaisy_menu: bool,
     wallpaper_texture: Option<slot_gfx::TexId>,
     wallpaper_personal: bool,
+    /// Focused cart fanart, the carousel's background (runtime/fanart.rs).
+    fanart: fanart::Fanart,
     /// How light the wallpaper is behind the status bar's top line.
     wallpaper_top_luma: Option<f32>,
     /// Shelf wallpaper: one texture per shelf, decoded off the GL thread.
@@ -2569,6 +2573,7 @@ impl Engine {
             Input::ShareRomReady(path) => self.share_rom_ready(&path),
             Input::ShareImported(uri) => self.share_imported(&uri),
             Input::ShareSaveChoice(choice) => self.share_choice(choice),
+            Input::FocusedArtwork { token, path } => self.focused_artwork(token, path),
             Input::RommCatalog(entries) => self.romm_catalog(entries),
             Input::RommStatus(kind, text) => self.romm_status(kind, text),
             Input::RommLabel(id) => self.romm_label(id),
@@ -2776,6 +2781,7 @@ impl Engine {
                 self.poll_shelf_wallpapers();
             }
         }
+        self.poll_fanart();
         crate::frame_watch::part(crate::frame_watch::PART_WALLPAPER, wallpaper_at.elapsed());
         let before_at = Instant::now();
         self.poll_ra_service();
@@ -3636,6 +3642,7 @@ impl Engine {
         self.relabel_one();
         self.prepare_visible();
         self.prepare_shelves_grid();
+        self.prepare_fanart();
         let carousel_visible = !self.inserted && self.progress == 0.0
             && matches!(self.overlay, ShelfOverlay::None) && !self.shelves_grid.animating();
         self.shelves[self.active].begin_visible_arrivals(carousel_visible);
@@ -3680,6 +3687,8 @@ impl Engine {
         // is borrowed for drawing.
         let wallpaper_none = self.wallpaper_none();
         let wallpaper = self.active_wallpaper();
+        let fanart_tex = self.fanart_texture();
+        let fanart_shift = self.fanart_shift();
         // A long press lifts the selected cart; it hides while it flies to or
         // from Cart Studio (Siham 2026-11-17). Read before the shelf's borrow.
         let press_lift = self.press_lift();
@@ -3771,7 +3780,13 @@ impl Engine {
         // The shelf's own wallpaper, else General's (Interface > Wallpaper).
         // OLED blackens only the ground: a chosen wallpaper shows as in Dark.
         let tint = wallpaper.map_or(0.0, |(_, tint, _)| tint);
-        slot_ui::draw_ground_tinted(wallpaper.map(|(tex, _, _)| tex), tint, &mut commands);
+        if let Some(tex) = fanart_tex {
+            // The focused cart's fanart takes the carousel's background over
+            // the wallpaper, under its dark scrim so the shelf stays legible.
+            slot_ui::draw_backdrop(Some(tex), fanart_shift, &mut commands);
+        } else {
+            slot_ui::draw_ground_tinted(wallpaper.map(|(tex, _, _)| tex), tint, &mut commands);
+        }
         if self.progress == 0.0 {
             if let Some(picker) = self.picker {
                 let openness = picker.openness(self.born.elapsed().as_millis() as u64);
@@ -4541,6 +4556,7 @@ mod frame_steps;
 mod events;
 mod themes_ui;
 mod wallpaper_ui;
+mod fanart;
 mod status_bar;
 mod hotkeys;
 mod link_menu;

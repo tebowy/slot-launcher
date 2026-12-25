@@ -657,6 +657,7 @@ impl Engine {
             pokedaisy_menu: false,
             wallpaper_texture,
             wallpaper_personal,
+            fanart: Default::default(),
             wallpaper_top_luma,
             shelf_wallpaper_texs: Vec::new(),
             shelf_wallpaper_ready: Vec::new(),

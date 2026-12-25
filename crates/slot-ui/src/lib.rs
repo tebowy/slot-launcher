@@ -55,7 +55,7 @@ mod task_pill;
 mod ra_card;
 mod toast;
 
-pub use backdrop::{bezel_face, blur_background, blur_background_native, default_background, default_background_native, draw_backdrop, draw_ground_tinted, top_line_luma, wallpaper_face, wallpaper_face_native, LIGHT_WALLPAPER};
+pub use backdrop::{bezel_face, blur_background, blur_background_native, default_background, default_background_native, draw_backdrop, draw_ground_tinted, fanart_face_native, fanart_tex_w, top_line_luma, wallpaper_face, wallpaper_face_native, LIGHT_WALLPAPER};
 pub use barcode::{code39, CODE39_NARROW, CODE39_WIDE};
 pub use battery::{battery_low, draw_gauge, draw_status_gauge, low_battery_badge, status_gauge_width, BADGE_H, BADGE_W, BOLT_PX, GAUGE_H, GAUGE_W, LOW_PERCENT, LOW_RED, VERY_LOW_PERCENT, WALL};
 pub use board::{

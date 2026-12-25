@@ -1200,7 +1200,8 @@ mod tests {
             all: Vec::new(), filter: RommFilter::default(), info: None,
             systems: Vec::new(), system: 0, cursor: 0, first_row: 0, picked: HashSet::new(),
             status: None, loading: false, progress: None, downloading: None, faces: HashMap::new(),
-            labels_asked: Vec::new(), letter: None, letter_at: None, grown: (0, 0), shrinking: None, grown_at: None, tab_slide:None, downloaded_pulse:None,
+            labels_asked: Vec::new(),
+            letter: None, letter_at: None, grown: (0, 0), shrinking: None, grown_at: None, tab_slide:None, downloaded_pulse:None,
         };
         assert_eq!(corner_note(&page), None);
         page.picked.extend([1, 2]);

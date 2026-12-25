@@ -48,6 +48,27 @@ internal fun Romm.romIdFor(context: Context, platform: String, stem: String): Lo
     return null
 }
 
+/** The cache key of a local cart's RomM match: system and file stem as the
+ *  shelf compares them (case-insensitive). */
+internal fun Romm.focusedName(platform: String, stem: String): String =
+    platform.lowercase(Locale.ROOT) + "\u0000" + storedName(stem).lowercase(Locale.ROOT)
+
+/** A local shelf cart's RomM game, by system and file stem, matched once per
+ *  session (a miss is kept too, so browsing doesn't search the server again). */
+internal fun Romm.focusedRomId(context: Context, platform: String, stem: String): Long? {
+    val key = focusedName(platform, stem)
+    focusedIds[key]?.let { return it }
+    if (key in focusedIdMisses) return null
+    if (!signedIn(context)) return null
+    val id = try {
+        romIdFor(context, platform, stem)
+    } catch (_: SignedOut) {
+        return null
+    }
+    if (id == null) focusedIdMisses.add(key) else focusedIds[key] = id
+    return id
+}
+
 /** The saves the server holds for a game. */
 internal fun Romm.saves(context: Context, romId: Long): List<ServerSave> = assets(context, "saves", romId)
 

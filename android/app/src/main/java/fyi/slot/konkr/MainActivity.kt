@@ -248,6 +248,9 @@ open class MainActivity : Activity() {
     external fun nativeRommCatalog(json: String)
     external fun nativeRommStatus(kind: Int, text: String)
     external fun nativeRommLabel(id: Long)
+    // Focused shelf cart fanart (FocusedArtwork.kt and runtime/fanart.rs).
+    external fun nativePollFocusedArtwork(): String?
+    external fun nativeFocusedArtwork(token: Long, path: String)
     external fun nativeRommHeader(json: String)
     external fun nativeRommProgress(done: Int, total: Int, percent: Int)
     external fun nativeRommDownloaded(id: Long, ok: Boolean)
@@ -414,6 +417,7 @@ open class MainActivity : Activity() {
     internal val rommLabels = java.util.concurrent.ConcurrentHashMap<String, Pair<File, String>>()
     internal val activeTargets = ConcurrentHashMap<String, RetroArchStorage.Target>()
     internal val uiHandler = Handler(Looper.getMainLooper())
+    internal val focusedArtwork: FocusedArtwork by lazy { FocusedArtwork(this) }
     internal val romm: RommPage by lazy {
         RommPage(this) {
             // The ROM folder, when slot. may still write into it.
@@ -701,6 +705,7 @@ open class MainActivity : Activity() {
             }
             pollLaunch()
             romm.poll()
+            focusedArtwork.poll()
             deleteRequestedGames()
             SlotUi.updateMenuPalette(nativeMenuPalette(), nativeMenuDarkInk())
             when (val action = nativePollUiAction()) {

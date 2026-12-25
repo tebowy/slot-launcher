@@ -24,6 +24,8 @@ internal fun Romm.refreshLabels(context: Context) {
     SlotArtSet.refresh(context, 60L * 60 * 1000)
     ArtNames.forget()
     labelMisses.clear()
+    artworkMisses.clear()
+    focusedIdMisses.clear()
 }
 
 /** The game's label, from slot. for Android's own art set: by CRC, then

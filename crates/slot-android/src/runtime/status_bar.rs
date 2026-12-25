@@ -8,6 +8,8 @@ impl Engine {
     /// (the shelf's own wallpaper, else the chosen one, darkened by Wallpaper
     /// Tint; None is the dark ground). Siham 2026-11-11.
     pub(super) fn top_line_dark_ink(&self) -> bool {
+        // Fanart's scrim is dark whatever the wallpaper underneath is.
+        if self.fanart_shown() { return false; }
         // None is the theme's own colour (menu_style::shelf_ground).
         if self.wallpaper_none() { return menu_style::shelf_takes_dark_ink(); }
         let Some((_, tint, luma)) = self.active_wallpaper() else { return false };
@@ -36,6 +38,8 @@ impl Engine {
     /// Color; and over a light mosaic (Default, Default Blur: every one in
     /// Light, all but the Mega Drive's in Original. Siham 2026-11-18).
     pub(super) fn shelf_ink(&self) -> Option<slot_gfx::InkMap> {
+        // White words over the focused cart's fanart and its dark scrim.
+        if self.fanart_shown() { return None; }
         let ink = menu_style::DARK_INK.map(|v| v as f32 / 255.0);
         if self.wallpaper_none() {
             if !menu_style::shelf_takes_dark_ink() { return None; }

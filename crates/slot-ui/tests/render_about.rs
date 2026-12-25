@@ -16,7 +16,7 @@ fn render_about() {
     });
 
     let mut list = Vec::new();
-    draw_backdrop(paper.as_ref().map(|_| TexId::from_raw(0)), &mut list);
+    draw_backdrop(paper.as_ref().map(|_| TexId::from_raw(0)), 0.0, &mut list);
     draw_sticker(Some(TexId::from_raw(1)), &mut list);
 
     let (w, h) = (out_w() as usize, OUT_H as usize);
@@ -47,6 +47,46 @@ fn render_about() {
                             [colour[0], colour[1], colour[2]],
                             colour[3],
                         );
+                    }
+                }
+            }
+            Draw::Quad {
+                corners,
+                tex,
+                uv,
+                alpha,
+            } => {
+                let (src, sw, sh) = match tex == TexId::from_raw(0) {
+                    true => (paper.as_deref().unwrap_or(&[]), out_w(), OUT_H),
+                    false => continue,
+                };
+                if src.is_empty() {
+                    continue;
+                }
+                let (x, y) = (corners[0][0], corners[0][1]);
+                let (tw, th) = (corners[1][0] - x, corners[2][1] - y);
+                for row in 0..th as usize {
+                    for col in 0..tw as usize {
+                        let (u, v) = (
+                            uv[0] + (col as f32 + 0.5) / tw * uv[2],
+                            uv[1] + (row as f32 + 0.5) / th * uv[3],
+                        );
+                        let (sx, sy) = (
+                            ((u * sw as f32) as usize).min(sw as usize - 1),
+                            ((v * sh as f32) as usize).min(sh as usize - 1),
+                        );
+                        let s = (sy * sw as usize + sx) * 4;
+                        let a = src[s + 3] as f32 / 255.0 * alpha;
+                        let (dx, dy) = (x as usize + col, y as usize + row);
+                        if a > 0.0 && dx < w && dy < h {
+                            let at = (dy * w + dx) * 4;
+                            let c = [
+                                src[s] as f32 / 255.0,
+                                src[s + 1] as f32 / 255.0,
+                                src[s + 2] as f32 / 255.0,
+                            ];
+                            blend(&mut px[at..at + 4], c, a);
+                        }
                     }
                 }
             }
