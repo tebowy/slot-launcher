@@ -62,11 +62,13 @@ internal object Romm {
 
     class Game(val id: Long, val platform: String, val slug: String, val file: String,
                val title: String, val size: Long, val crc: String,
-               val regions: String = "", val revision: String = "", val fileId: Long = 0L)
+               val regions: String = "", val revision: String = "", val fileId: Long = 0L,
+               val raId: Long = 0L, val raHash: String = "")
 
     /** One file of a RomM game, as its `files` list describes it. */
     data class RemoteFile(val id: Long, val name: String, val category: String = "",
-                          val crc: String = "", val size: Long = -1L)
+                          val crc: String = "", val size: Long = -1L,
+                          val raHash: String = "")
 
     /** RomM's platform slugs (IGDB's) for the six systems slot. plays. */
     internal fun platformOf(slug: String): String? = Systems.platformForRommSlug(slug)

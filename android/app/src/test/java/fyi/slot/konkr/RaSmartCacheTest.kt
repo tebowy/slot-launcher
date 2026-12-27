@@ -66,6 +66,17 @@ class RaSmartCacheTest {
         assertFalse(RaSmartCache.canReuse(null, valid.size, valid.modified))
     }
 
+    @Test fun publishedIndexKeepsOnlyValidSafHashes() {
+        val entries = mapOf(
+            "content://roms/Game.gba" to valid,
+            "content://roms/Upper.gba" to valid.copy(md5 = valid.md5.uppercase()),
+            "content://roms/Bad.gba" to valid.copy(md5 = "bad"),
+            "file:///not-saf.gba" to valid
+        )
+        assertEquals(mapOf("content://roms/Game.gba" to valid.md5),
+            RaSmartCache.publishableHashes(entries))
+    }
+
     @Test fun cachedMd5MustBeCanonicalHex() {
         assertFalse(RaSmartCache.canReuse(valid.copy(md5 = "bad"), valid.size, valid.modified))
         assertFalse(RaSmartCache.canReuse(valid.copy(md5 = "z".repeat(32)),

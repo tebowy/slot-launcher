@@ -1081,6 +1081,29 @@ mod render {
         enc.write_header().unwrap().write_image_data(&rgba).unwrap();
     }
 
+    /// $SCRATCH_RA_SLOT: the focused cart's RetroAchievements sticker on the
+    /// console bar, in Original (the GBA's purple bar) and Dark, and a PICO-8
+    /// cart from a system RetroAchievements does not support (no sticker).
+    #[test]
+    fn render_ra_slot_badge() {
+        let Ok(dir) = std::env::var("SCRATCH_RA_SLOT") else { return };
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let _surface = slot_gfx::TestEgl::new();
+        menu_style::set_palette(None);
+        let mut engine = Engine::new(1, Some(&entries())).unwrap();
+        for _ in 0..3 { engine.cycle_appearance(true); }
+        shoot(&mut engine, &dir, "gba_original.png");
+        engine.cycle_appearance(true);
+        shoot(&mut engine, &dir, "gba_dark.png");
+        let pico: Vec<RomEntry> = serde_json::from_str(
+            r#"[{"title":"Celeste","platform":"PICO8","uri":"content://roms/Celeste.p8"}]"#,
+        ).unwrap();
+        let mut pico_engine = Engine::new(1, Some(&pico)).unwrap();
+        for _ in 0..3 { pico_engine.cycle_appearance(true); }
+        shoot(&mut pico_engine, &dir, "pico8_original.png");
+    }
+
     #[test]
     fn render_menus() {
         let Ok(dir) = std::env::var("SCRATCH_MENUS") else { return };

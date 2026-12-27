@@ -19,6 +19,15 @@ const SLOT_NAME_GAP: f32 = 6.0;
 const SLOT_NAME_Y: f32 = OUT_H as f32 - MOUTH_H - HINT_H as f32 - SLOT_NAME_GAP;
 
 pub const MOUTH_W: f32 = SEATED_W as f32 + 14.0;
+
+/// Where the RetroAchievements sticker sits on the console bar: on its left
+/// wing, about 15% across the screen and a touch below the bar's centre.
+pub fn ra_slot_badge_rect() -> (f32, f32, f32, f32) {
+    let side = crate::ra_card::RA_SLOT_BADGE as f32;
+    let x = (out_w() as f32 * 0.15).round();
+    let y = (BAND_Y + (MOUTH_H - side) / 2.0 + 2.0).round();
+    (x, y, side, side)
+}
 const SLIT_H: f32 = 9.0;
 fn mouth_x() -> f32 { (out_w() as f32 - MOUTH_W) / 2.0 }
 const SLIT_Y: f32 = BAY_Y + 5.0;
@@ -671,5 +680,17 @@ mod bar_shadow_tests {
         let gba = bar_shadow_bands_for(original.palette(6));
         let nes = bar_shadow_bands_for(original.palette(1));
         assert!(gba[0].1[3] < nes[0].1[3]);
+    }
+
+    #[test]
+    fn the_slot_sticker_sits_on_the_console_bars_left_wing() {
+        let (x, y, w, h) = ra_slot_badge_rect();
+        let side = crate::ra_card::RA_SLOT_BADGE as f32;
+        assert_eq!((w, h), (side, side));
+        assert!((x / out_w() as f32 - 0.15).abs() < 0.01, "the sticker is not about 15% across");
+        assert!(x + w <= cx() - MOUTH_W / 2.0, "the sticker covers the slot mouth");
+        assert!(x >= 0.0, "the sticker runs off the bar");
+        assert!(y >= BAND_Y && y + h <= BAND_Y + MOUTH_H, "the sticker leaves the console bar");
+        assert!(y > BAND_Y + (MOUTH_H - side) / 2.0, "the sticker is not a little lower");
     }
 }

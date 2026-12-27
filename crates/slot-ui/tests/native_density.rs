@@ -57,6 +57,7 @@ fn legends_menus_and_hud_are_drawn_for_the_panel() {
     check!(star_face(2, [0xf6, 0xc3, 0x2c]));
     check!(ClockPicker::from_secs(1_761_000_000).face());
     check!(sticker_face_konkr(&StickerFields { battery: Some(87), serial: "0000130", dirty_digit: '0' }));
+    check!(ra_slot_badge_face());
 }
 
 #[test]

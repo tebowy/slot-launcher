@@ -77,6 +77,12 @@ pub(crate) struct RommEntry {
     /// In the RomM account's favourites.
     #[serde(default)]
     pub favorite: bool,
+    /// RomM matched the game in RetroAchievements (its `ra_id`).
+    #[serde(default)]
+    pub retroachievements: bool,
+    /// RomM's RetroAchievements hash of the game's file, when computed.
+    #[serde(default)]
+    pub ra_hash: String,
 }
 
 /// SELECT's filters (Siham 2026-11-10), kept by Android between visits.
@@ -206,7 +212,7 @@ pub(super) struct RommPage {
     all: Vec<RommEntry>,
     filter: RommFilter,
     /// START: the INFO card of the cart chosen, its lines made.
-    info: Option<Vec<(String, bool)>>,
+    info: Option<Vec<InfoLine>>,
     systems: Vec<System>,
     system: usize,
     pub(super) cursor: usize,
@@ -723,7 +729,7 @@ impl Engine {
         }
         if let Some(status) = &page.status { texts.push((status.clone(), true)); }
         if let Some(note) = corner_note(page) { texts.push((note, false)); }
-        let info: Vec<(String, bool)> = page.info.clone().unwrap_or_default();
+        let info: Vec<InfoLine> = page.info.clone().unwrap_or_default();
         if let Some(system) = page.systems.get(page.system) {
             let room = grid().cell_w - 14.0;
             for &i in &cells {
@@ -734,7 +740,10 @@ impl Engine {
         }
         for (text, lit) in texts { self.controls_face(&text, lit); }
         let wide = info_room(out_w()) + 2 * slot_ui::quick_value_width("");
-        for (text, lit) in info { self.controls_face_within(&text, lit, wide); }
+        for line in info {
+            self.controls_face_within(&line.text, line.lit, wide);
+            if !line.note.is_empty() { self.controls_face_within(&line.note, false, wide); }
+        }
         for (key, label) in [("B", "BACK"), ("L2 R2", "LETTER"), ("A", "SELECT"), ("Y", "DOWNLOAD"),
                              ("X", "SERVER"), ("SELECT", "FILTER"), ("START", "INFO"), ("B", "CLOSE"),
                              ("L1", ""), ("R1", "")] {
@@ -882,8 +891,17 @@ const INFO_X: f32 = 40.0;
 const INFO_SCALE: f32 = 0.5;
 const INFO_LINE: f32 = 23.0;
 
+/// One line of START's card; `note` is dim text after the value on the same
+/// line (the RA hash beside Supported).
+#[derive(Clone, Debug, PartialEq)]
+struct InfoLine {
+    text: String,
+    lit: bool,
+    note: String,
+}
+
 impl Engine {
-    fn draw_romm_info(&self, out: &mut Vec<Draw>, lines: &[(String, bool)], fade: f32) {
+    fn draw_romm_info(&self, out: &mut Vec<Draw>, lines: &[InfoLine], fade: f32) {
         let width = out_w() as f32;
         // The theme's colour over the whole page, title and legend too: no
         // bands above and below the card (Siham 2026-11-17).
@@ -891,13 +909,24 @@ impl Engine {
         veil[3] = 0.90 * fade;
         out.push(Draw::Rect { x: 0.0, y: 0.0, w: width, h: OUT_H as f32, colour: veil });
         let mut y = 78.0;
-        for (i, (text, lit)) in lines.iter().enumerate() {
-            let Some(&(tex, w, h)) = self.controls_faces.get(&Self::wide_face_key(text, *lit)) else { continue };
+        for (i, line) in lines.iter().enumerate() {
+            let Some(&(tex, w, h)) = self.controls_faces.get(&Self::wide_face_key(&line.text, line.lit)) else { continue };
+            let note = (!line.note.is_empty())
+                .then(|| self.controls_faces.get(&Self::wide_face_key(&line.note, false)).copied())
+                .flatten();
             // The first line, the game's name, a little bigger.
+            let pad = slot_ui::MENU_PAD as f32;
+            let total = w as f32 + note.map_or(0.0, |(_, nw, _)| (nw as f32 - pad).max(0.0));
             let s = if i == 0 { 0.66 } else { INFO_SCALE };
-            let s = s.min((width - 2.0 * INFO_X) / w.max(1) as f32);
+            let s = s.min((width - 2.0 * INFO_X) / total.max(1.0));
             out.push(Draw::Tex { x: INFO_X, y, w: w as f32 * s, h: h as f32 * s, tex, alpha: fade });
-            y += if i == 0 { INFO_LINE + 10.0 } else if !*lit { INFO_LINE - 4.0 } else { INFO_LINE + 4.0 };
+            if let Some((ntex, nw, nh)) = note {
+                // Share the value's inner padding so the hash reads as a dim
+                // trailing note, not a separate column.
+                let x = INFO_X + (w as f32 - pad) * s;
+                out.push(Draw::Tex { x, y, w: nw as f32 * s, h: nh as f32 * s, tex: ntex, alpha: fade });
+            }
+            y += if i == 0 { INFO_LINE + 10.0 } else if !line.lit { INFO_LINE - 4.0 } else { INFO_LINE + 4.0 };
             if y > 404.0 { break; }
         }
     }
@@ -913,21 +942,37 @@ fn info_room(out_w: u32) -> u32 {
 /// The INFO card's lines: the name, then each heading (dim) and its value;
 /// the file's name wrapped by words to `room` face pixels.
 fn info_lines(title: &str, entry: &RommEntry, on_shelf: bool, room: u32,
-              width: impl Fn(&str) -> u32) -> Vec<(String, bool)> {
-    let mut lines = vec![(title.to_owned(), true)];
+              width: impl Fn(&str) -> u32) -> Vec<InfoLine> {
+    let line = |text: &str, lit: bool| InfoLine { text: text.into(), lit, note: String::new() };
+    let mut lines = vec![line(title, true)];
     let file = if entry.file.is_empty() { entry.title.clone() } else { entry.file.clone() };
-    lines.push(("FILE NAME".into(), false));
-    lines.extend(wrap(&file, room, width).into_iter().map(|l| (l, true)));
+    lines.push(line("FILE NAME", false));
+    lines.extend(wrap(&file, room, width).into_iter().map(|l| line(&l, true)));
     let regions = regions_of(&entry.title);
     let region = if !regions.is_empty() { regions.join(", ") }
         else if !entry.region.is_empty() { entry.region.clone() } else { "Not given".into() };
     let version = version_of(&entry.title, &entry.version);
-    for (head, value) in [("SIZE", size_text(entry.size)), ("REGION", region), ("VERSION", version),
-                          ("ON YOUR SHELF", if on_shelf { "Yes".into() } else { "No".into() })] {
-        lines.push((head.into(), false));
-        lines.push((value, true));
+    let supported = if entry.retroachievements { "Supported" } else { "Not supported" };
+    for (head, value, note) in [("SIZE", size_text(entry.size), String::new()), ("REGION", region, String::new()),
+                                ("VERSION", version, String::new()),
+                                ("RETROACHIEVEMENTS", supported.into(), short_hash(&entry.ra_hash)),
+                                ("ON YOUR SHELF", if on_shelf { "Yes".into() } else { "No".into() }, String::new())] {
+        lines.push(line(head, false));
+        lines.push(InfoLine { text: value, lit: true, note });
     }
     lines
+}
+
+/// A RetroAchievements hash as the card shows it: its first and last five
+/// characters. Empty when RomM has none.
+fn short_hash(hash: &str) -> String {
+    let hash = hash.trim();
+    if hash.is_empty() { return String::new(); }
+    let chars: Vec<char> = hash.chars().collect();
+    if chars.len() <= 10 { return hash.to_owned(); }
+    let first: String = chars[..5].iter().collect();
+    let last: String = chars[chars.len() - 5..].iter().collect();
+    format!("{first}\u{2026}{last}")
 }
 
 /// A game's name under its cart (Siham 2026-11-19): one line, else two cut
@@ -1137,8 +1182,9 @@ mod tests {
         RommEntry {
             id, platform: platform.into(), title: title.into(), label: String::new(),
             code: String::new(), crc: String::new(), gb_title: String::new(), gb_code: String::new(),
-            gb_japan: false, gb_cgb_flag: None, gb_mapper: None, file: String::new(), size: -1, region: String::new(),
-            version: String::new(), favorite: false,
+            gb_japan: false, gb_cgb_flag: None, gb_mapper: None, file: String::new(), size: -1,
+            region: String::new(), version: String::new(), favorite: false, retroachievements: false,
+            ra_hash: String::new(),
         }
     }
 
@@ -1269,14 +1315,22 @@ mod tests {
     }
 
     #[test]
-    fn the_info_card_says_name_size_region_version_and_shelf() {
+    fn the_info_card_says_name_size_region_version_hash_and_shelf() {
         let mut e = entry(1, "GBA", "Golden Sun (USA, Europe) (Rev 1)");
         e.file = "Golden Sun (USA, Europe) (Rev 1).zip".into();
         e.size = 4_404_019;
+        e.retroachievements = true;
+        e.ra_hash = "0123456789abcdef0123456789abcdef".into();
         let lines = info_lines("GOLDEN SUN", &e, true, 10_000, |t| t.len() as u32);
-        let texts: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
+        let texts: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
         assert_eq!(texts, ["GOLDEN SUN", "FILE NAME", "Golden Sun (USA, Europe) (Rev 1).zip", "SIZE", "4.2 MB",
-                           "REGION", "USA, Europe", "VERSION", "Rev 1", "ON YOUR SHELF", "Yes"]);
+                           "REGION", "USA, Europe", "VERSION", "Rev 1", "RETROACHIEVEMENTS", "Supported",
+                           "ON YOUR SHELF", "Yes"]);
+        assert_eq!(lines.iter().find(|l| l.text == "Supported").unwrap().note, "01234\u{2026}bcdef");
+        e.ra_hash = String::new();
+        let no_hash = info_lines("GOLDEN SUN", &e, true, 10_000, |t| t.len() as u32);
+        assert!(no_hash.iter().all(|l| l.note.is_empty()));
+        assert_eq!(short_hash("abcde12345"), "abcde12345");
         assert_eq!(version_of("Tetris (World)", ""), "First release");
         assert_eq!(version_of("Wario (USA) (v1.1)", ""), "v1.1");
         assert_eq!(size_text(524_288), "512 KB");

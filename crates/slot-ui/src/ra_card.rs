@@ -432,6 +432,62 @@ pub fn ra_line_alpha(ms: u64) -> f32 {
     else { (RA_LINE_TOTAL_MS.saturating_sub(ms)) as f32 / f }
 }
 
+/// The side of the RetroAchievements sticker on the console bar, in slot.'s
+/// logical pixels: a small dark badge with a gold rim and gold RA letters.
+pub const RA_SLOT_BADGE: u32 = 24;
+
+pub fn ra_slot_badge_face() -> CartFace {
+    let side = RA_SLOT_BADGE;
+    let mut c = Canvas::new(side, side);
+    let s = density::scale();
+    let r = 4.0f32;
+    let rounded = |fx: f32, fy: f32, x0: f32, y0: f32, x1: f32, y1: f32, rad: f32| -> f32 {
+        let qx = (fx - (x0 + x1) / 2.0).abs() - ((x1 - x0) / 2.0 - rad);
+        let qy = (fy - (y0 + y1) / 2.0).abs() - ((y1 - y0) / 2.0 - rad);
+        qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - rad
+    };
+    for y in 0..c.th {
+        for x in 0..c.tw {
+            let (fx, fy) = ((x as f32 + 0.5) / s, (y as f32 + 0.5) / s);
+            let rim = (0.5 - rounded(fx, fy, 0.0, 0.0, side as f32, side as f32, r)).clamp(0.0, 1.0);
+            if rim <= 0.0 { continue; }
+            over(&mut c.rgba, c.tw, x, y, GOLD, rim);
+            let inner = (0.5 - rounded(fx, fy, 1.35, 1.35, side as f32 - 1.35, side as f32 - 1.35, r - 1.35)).clamp(0.0, 1.0);
+            if inner > 0.0 { over(&mut c.rgba, c.tw, x, y, BADGE_GROUND, inner); }
+        }
+    }
+    if let Some(font) = text::label_font() {
+        let layout = text::fit(font, "RA", side as f32 - 8.0, 1, 9.5, 9.5);
+        let cov = text::coverage(c.tw, c.th, &density::scaled(&layout));
+        let (mut minx, mut maxx, mut miny, mut maxy) = (c.tw, 0, c.th, 0);
+        for y in 0..c.th {
+            for x in 0..c.tw {
+                if cov[(y * c.tw + x) as usize] > 0 {
+                    minx = minx.min(x); maxx = maxx.max(x);
+                    miny = miny.min(y); maxy = maxy.max(y);
+                }
+            }
+        }
+        if minx <= maxx && miny <= maxy {
+            let ink_w = (maxx - minx + 1) as i32;
+            let ink_h = (maxy - miny + 1) as i32;
+            let dx = (c.tw as i32 - ink_w) / 2 - minx as i32;
+            let dy = (c.th as i32 - ink_h) / 2 - miny as i32;
+            for y in miny..=maxy {
+                for x in minx..=maxx {
+                    let a = cov[(y * c.tw + x) as usize];
+                    if a == 0 { continue; }
+                    let (px, py) = (x as i32 + dx, y as i32 + dy);
+                    if px >= 0 && py >= 0 && (px as u32) < c.tw && (py as u32) < c.th {
+                        over(&mut c.rgba, c.tw, px as u32, py as u32, GOLD, a as f32 / 255.0);
+                    }
+                }
+            }
+        }
+    }
+    c.into_cart()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -471,6 +527,16 @@ mod tests {
         assert_eq!(ra_indicator_badge(None, false).w, RA_INDICATOR);
         let long = RaCard { title: "A very long achievement name to see the card at its widest on a screen", ..card };
         assert_eq!(ra_card_width(&long, 400), 400);
+    }
+
+    #[test]
+    fn the_slot_sticker_is_a_small_round_ra_badge() {
+        let face = ra_slot_badge_face();
+        assert_eq!((face.w, face.h), (RA_SLOT_BADGE, RA_SLOT_BADGE));
+        assert_eq!(face.rgba[3], 0, "the sticker's rounded corner is transparent");
+        // Gold rim and letters over the badge's dark ground.
+        assert!(face.rgba.chunks_exact(4).any(|p| p[3] > 200 && p[0] > 150 && p[1] > 130 && p[2] > 90));
+        assert!(face.rgba.chunks_exact(4).any(|p| p[3] > 200 && p[0] < 70 && p[1] < 70 && p[2] < 70));
     }
 
     #[test]
