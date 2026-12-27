@@ -111,7 +111,7 @@ undrawn! {
     Words { link_marks, menu_textures, menu_hints, about_logs_hint, first_run_hint, shelf_no_games_hint, onboarding_note, shelf_status_faces, shelf_status_start, all_hidden_hint, game_menu_hints }
     LinkWords { link_role_faces, link_step_faces, link_fail_faces, link_connected_face, link_switch_hints, link_hints, link_connected_hints, link_failed_hints, link_inet_hints, net_switch_faces, link_swap_icon }
     Values { setting_values, library_values, short_values, slot_copy_face, palette_values, shelf_name_faces, emulation_core_labels, menu_pill, menu_opens, update_badge, setting_carets, settings_hints, android_home_hints, screen_size_hint, screen_dark_hints, screen_key_hints }
-    Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, core_legend_dark, toasts, icons, link_faces, bolt_texture, bolt_light_texture }
+    Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, ra_slot_badge, core_legend_dark, toasts, icons, link_faces, bolt_texture, bolt_light_texture }
 }
 
 /// `draw` on its own thread, at this renderer's scale, in the menus' own
@@ -438,6 +438,7 @@ pub(super) struct Parts {
     pub(super) chip_shadow: TexId,
     pub(super) core_legend_faces: [(TexId, u32); 3],
     pub(super) low_battery_badge: TexId,
+    pub(super) ra_slot_badge: TexId,
     pub(super) core_legend_dark: [(TexId, u32); 3],
     pub(super) toasts: Vec<TexId>,
     pub(super) icons: Vec<TexId>,
@@ -480,6 +481,7 @@ fn parts(gpu: &mut TextureBatch) -> Parts {
         (texture, face.w)
     });
     let low_battery_badge = gpu.create_face(&slot_ui::low_battery_badge());
+    let ra_slot_badge = gpu.create_face(&slot_ui::ra_slot_badge_face());
     let dark_ink = menu_style::DARK_INK;
     let core_legend_dark = [
         slot_ui::hint_face_ink("B", "Cancel", dark_ink),
@@ -510,7 +512,7 @@ fn parts(gpu: &mut TextureBatch) -> Parts {
     let bolt_texture = gpu.create_face(&bolt);
     let bolt = icon_face(Icon::Charging, BOLT_PX, slot_ui::footer_ink(true));
     let bolt_light_texture = gpu.create_face(&bolt);
-    Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, core_legend_dark, toasts, icons, link_faces, bolt_texture, bolt_light_texture }
+    Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, ra_slot_badge, core_legend_dark, toasts, icons, link_faces, bolt_texture, bolt_light_texture }
 }
 
 #[cfg(test)]

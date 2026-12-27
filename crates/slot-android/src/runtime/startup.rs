@@ -233,7 +233,7 @@ impl Engine {
         let start_faces::Words { link_marks, menu_textures, menu_hints, about_logs_hint, first_run_hint, shelf_no_games_hint, onboarding_note, shelf_status_faces, shelf_status_start, all_hidden_hint, game_menu_hints } = start_faces::Undrawn::undrawn(none);
         let start_faces::LinkWords { link_role_faces, link_step_faces, link_fail_faces, link_connected_face, link_switch_hints, link_hints, link_connected_hints, link_failed_hints, link_inet_hints, net_switch_faces, link_swap_icon } = start_faces::Undrawn::undrawn(none);
         let start_faces::Values { setting_values, library_values, short_values, slot_copy_face, palette_values, shelf_name_faces, emulation_core_labels, menu_pill, menu_opens, update_badge, setting_carets, settings_hints, android_home_hints, screen_size_hint, screen_dark_hints, screen_key_hints } = start_faces::Undrawn::undrawn(none);
-        let start_faces::Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, core_legend_dark, bolt_texture, bolt_light_texture, .. } = start_faces::Undrawn::undrawn(none);
+        let start_faces::Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, ra_slot_badge, core_legend_dark, bolt_texture, bolt_light_texture, .. } = start_faces::Undrawn::undrawn(none);
         // On a GBA-only library do not begin on an empty GB or GBC shelf.
         steps.mark("faces");
         let saved_focus=visuals_root.as_deref().and_then(crate::selection::load);
@@ -473,6 +473,7 @@ impl Engine {
             collection_name_face: None,
             shelf_name_faces,
             slot_faces,
+            ra_slot_badge,
             slot_dark_faces,
             home_slot_faces,
             home_slot_themes,
@@ -725,7 +726,7 @@ impl Engine {
         self.screen_size_hint = screen_size_hint;
         self.screen_dark_hints = screen_dark_hints;
         self.screen_key_hints = screen_key_hints;
-        let start_faces::Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, core_legend_dark, toasts, icons, link_faces, bolt_texture, bolt_light_texture } = parts;
+        let start_faces::Parts { socket_textures, chip_textures, chip_blank, pak_chip_textures, pak_chip_blank, home_chip_blanks, chip_shadow, core_legend_faces, low_battery_badge, ra_slot_badge, core_legend_dark, toasts, icons, link_faces, bolt_texture, bolt_light_texture } = parts;
         self.socket_textures = socket_textures;
         self.chip_textures = chip_textures;
         self.chip_blank = chip_blank;
@@ -735,6 +736,7 @@ impl Engine {
         self.chip_shadow = chip_shadow;
         self.core_legend_faces = core_legend_faces;
         self.low_battery_badge = low_battery_badge;
+        self.ra_slot_badge = ra_slot_badge;
         self.core_legend_dark = core_legend_dark;
         self.bolt_texture = bolt_texture;
         self.bolt_light_texture = bolt_light_texture;
