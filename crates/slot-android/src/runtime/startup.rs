@@ -417,6 +417,7 @@ impl Engine {
             (texture, face.w)
         });
         let low_battery_badge = gpu.create_face(&slot_ui::low_battery_badge());
+        let ra_slot_badge = gpu.create_face(&slot_ui::ra_slot_badge_face());
         let dark_ink = menu_style::DARK_INK;
         let core_legend_dark = [
             slot_ui::hint_face_ink("B", "Cancel", dark_ink),
@@ -675,6 +676,7 @@ impl Engine {
             collection_name_face: None,
             shelf_name_faces,
             slot_faces,
+            ra_slot_badge,
             slot_dark_faces,
             home_slot_faces,
             home_slot_themes,

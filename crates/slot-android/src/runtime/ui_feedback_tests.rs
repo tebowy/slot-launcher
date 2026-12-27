@@ -24,6 +24,33 @@ fn game_info_time_reads_like_a_music_player() {
 }
 
 #[test]
+fn only_carts_whose_system_supports_retroachievements_get_the_sticker() {
+    let cart = |platform| Cart {
+        platform,
+        stem: "Game".into(),
+        rom: "Game.rom".into(),
+        label: None,
+        code: String::new(),
+        title: "GAME".into(),
+        shell: None,
+        battery: false,
+    };
+    assert!(supports_retroachievements(&cart(Platform::Gba)));
+    assert!(supports_retroachievements(&cart(Platform::Gb)));
+    assert!(supports_retroachievements(&cart(Platform::NeoGeo)));
+    assert!(!supports_retroachievements(&cart(Platform::Pico8)));
+    assert!(!supports_retroachievements(&cart(Platform::Android)));
+    for platform in Platform::ALL {
+        let id = platform.system().retroachievements;
+        assert_eq!(
+            supports_retroachievements(&cart(platform)),
+            id > 0 && slot_achievements::supported_console(id),
+            "{platform:?}"
+        );
+    }
+}
+
+#[test]
 fn the_in_game_screen_page_keeps_three_rows_in_view() {
     // The selected row stays in the middle of three, the list never past
     // its ends.

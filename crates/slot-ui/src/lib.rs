@@ -123,7 +123,7 @@ pub use net_switch::{
 };
 pub use slot_chrome::{
     draw_empty_slot, draw_empty_slot_closed, draw_empty_slot_with, draw_slot_name, draw_slot_title, draw_slot_title_scrolled, slot_title_travel, shelf_feedback_y, shelf_feedback_gap, draw_platform_name, ease, edge, housing, opening, recess,
-    set_theme, CloserKind, SlotChrome, SlotCloser,
+    ra_slot_badge_rect, set_theme, CloserKind, SlotChrome, SlotCloser,
     ALERT_PX, LIP_H, MOUTH_H, MOUTH_W,
 };
 pub use sticker::{
@@ -132,7 +132,7 @@ pub use sticker::{
 };
 pub use button_art::{key_art, BUTTON_H};
 pub use hold_ring::{hold_ring_face, HOLD_RING};
-pub use ra_card::{ra_card_face, ra_card_width, ra_card_motion, ra_line_alpha, ra_dots, ra_dot_face, ra_dot_alpha, ra_indicator_badge, ra_progress_face, RA_SPACING, RA_INDICATOR, RA_PROGRESS_MS, RaCard, RaBadge, RaSync,
+pub use ra_card::{ra_card_face, ra_card_width, ra_card_motion, ra_line_alpha, ra_dots, ra_dot_face, ra_dot_alpha, ra_indicator_badge, ra_progress_face, ra_slot_badge_face, RA_SPACING, RA_INDICATOR, RA_SLOT_BADGE, RA_PROGRESS_MS, RaCard, RaBadge, RaSync,
     RA_BADGE, RA_BAR, RA_CARD_H, RA_PHASE_MS, RA_HOLD_MS, RA_TOTAL_MS, RA_FOLD_MS, RA_LINE_TOTAL_MS};
 pub use task_pill::{task_pill_face, task_pill_success_face, feedback_pill_face, hidden_badge_face, shelf_feedback_mix, FeedbackGlyph, FeedbackTone, TASK_PILL_H, FEEDBACK_PILL_H, FEEDBACK_TEXT_PX};
 pub use toast::{shader_toast_face, toast_box, toast_face, toast_rect, Toast};

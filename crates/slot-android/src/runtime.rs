@@ -2286,6 +2286,8 @@ struct Engine {
     shelf_name_faces: Vec<(slot_gfx::TexId, u32, u32)>,
     /// Live rear/front v1.7.0 slot textures. Always draw in proper depth order.
     slot_faces: Option<(slot_gfx::TexId, slot_gfx::TexId)>,
+    /// The focused cart's RetroAchievements sticker on the console bar.
+    ra_slot_badge: slot_gfx::TexId,
     slot_dark_faces: (slot_gfx::TexId, slot_gfx::TexId),
     /// Every console's slot bar in the current appearance's bar theme.
     home_slot_faces: [(slot_gfx::TexId, slot_gfx::TexId); slot_ui::bitmaps::CONSOLE_SLOTS],
@@ -3965,6 +3967,13 @@ impl Engine {
                 slot_ui::draw_empty_slot_closed(
                     pick_slot_faces(self.slot_faces, self.home_slot_faces, shelf.carts.get(shelf.index)),
                     pick_closer(self.slot_faces, self.home_closers, shelf.carts.get(shelf.index)), &mut commands);
+                if !self.inserted && matches!(self.overlay, ShelfOverlay::None)
+                    && self.collection_picker.is_none() && self.collection_edit.is_none()
+                    && shelf.carts.get(shelf.index).is_some_and(supports_retroachievements)
+                {
+                    let (x, y, w, h) = slot_ui::ra_slot_badge_rect();
+                    commands.push(Draw::Tex { x, y, w, h, tex: self.ra_slot_badge, alpha: 1.0 });
+                }
                 commands.append(&mut trigger_draws);
                 // Official v1.7.0 shelf: system (L1/R1) or letter
                 // (D-pad Up/Down) uses a 200/1200/800 ms full-opacity name.
@@ -4627,6 +4636,11 @@ fn next_nonempty_shelf(shelves: &[Shelf], current: usize, delta: i32) -> usize {
 /// for every system.
 /// The GBA's bar in `home_slot`'s order.
 const GBA_SLOT: usize = 6;
+
+/// Whether RetroAchievements supports the cart's system (PICO-8 and Android have no set).
+fn supports_retroachievements(cart: &slot_store::Cart) -> bool {
+    slot_achievements::supported_console(cart.platform.system().retroachievements)
+}
 
 
 
