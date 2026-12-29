@@ -24,29 +24,32 @@ fn game_info_time_reads_like_a_music_player() {
 }
 
 #[test]
-fn only_carts_whose_system_supports_retroachievements_get_the_sticker() {
+fn only_carts_with_a_cached_achievement_game_get_the_sticker() {
     let cart = |platform| Cart {
         platform,
         stem: "Game".into(),
-        rom: "Game.rom".into(),
+        rom: "content://roms/Game.gba".into(),
         label: None,
         code: String::new(),
         title: "GAME".into(),
         shell: None,
         battery: false,
     };
-    assert!(supports_retroachievements(&cart(Platform::Gba)));
-    assert!(supports_retroachievements(&cart(Platform::Gb)));
-    assert!(supports_retroachievements(&cart(Platform::NeoGeo)));
-    assert!(!supports_retroachievements(&cart(Platform::Pico8)));
-    assert!(!supports_retroachievements(&cart(Platform::Android)));
+    let mut index = std::collections::HashMap::new();
+    index.insert(
+        "content://roms/Game.gba".into(),
+        "0123456789abcdef0123456789abcdef".into(),
+    );
     for platform in Platform::ALL {
         let id = platform.system().retroachievements;
-        assert_eq!(
-            supports_retroachievements(&cart(platform)),
-            id > 0 && slot_achievements::supported_console(id),
-            "{platform:?}"
-        );
+        let supported = id > 0 && slot_achievements::supported_console(id);
+        assert!(!ra_badge_visible(&cart(platform), &std::collections::HashMap::new(),
+            None), "{platform:?}: no cached ROM hash must hide the sticker");
+        assert!(!ra_badge_visible(&cart(platform), &index, None),
+            "{platform:?}: a supported core alone must hide the sticker");
+        if !supported {
+            assert!(!ra_badge_visible(&cart(platform), &index, None), "{platform:?}");
+        }
     }
 }
 

@@ -78,6 +78,26 @@ pub extern "system" fn Java_fyi_slot_konkr_MainActivity_nativeRaNetworkAvailable
         .push_back(Input::RaNetworkAvailable);
 }
 
+/// Android's RA Smart Cache index: {SAF address: ROM MD5}, parsed off the GL
+/// thread so the shelf can check which focused carts have cached game data.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fyi_slot_konkr_MainActivity_nativeRaSetIndex(
+    mut env: JNIEnv<'_>, _this: JObject<'_>, json: JString<'_>,
+) {
+    let Ok(json) = env.get_string(&json).map(|s| s.to_string_lossy().into_owned()) else { return };
+    if json.len() > 8 * 1024 * 1024 { return; }
+    let Ok(index) = serde_json::from_str::<std::collections::HashMap<String, String>>(&json) else {
+        return;
+    };
+    if index.len() > 50_000 { return; }
+    let index = index.into_iter()
+        .filter(|(uri, hash)| uri.len() <= 16_384 && uri.starts_with("content://")
+            && hash.len() == 32 && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(|(uri, hash)| (uri, hash.to_ascii_lowercase()))
+        .collect();
+    INPUT.lock().unwrap_or_else(|e| e.into_inner()).push_back(Input::RaIndex(index));
+}
+
 // The Activity reads RA messages on its own main thread; it must not
 // access the GL-thread-only ENGINE RefCell from Kotlin.
 #[unsafe(no_mangle)]

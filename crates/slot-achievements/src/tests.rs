@@ -622,6 +622,30 @@ fn offline_unlock_is_durable_then_syncs_without_reopening_the_game() {
 }
 
 #[test]
+fn cached_games_with_an_id_are_available_to_the_shelf_only_for_their_console() {
+    let root = configured();
+    let store = Store::open(root.path(), "Player").unwrap();
+    let ids = std::collections::BTreeSet::<u32>::new();
+    let with_id = game();
+    let without_id = Game { id: 0, ..game() };
+    let gb = Game { console: 4, title: "Game Boy game".into(), ..game() };
+    let gba_hash = "0123456789abcdef0123456789abcdef";
+    let unknown_hash = "fedcba9876543210fedcba9876543210";
+    let gb_hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    storage::write(&store.dir.join(format!("{gba_hash}.json")), &(&with_id, &ids)).unwrap();
+    storage::write(&store.dir.join(format!("{unknown_hash}.json")), &(&without_id, &ids)).unwrap();
+    storage::write(&store.dir.join(format!("{gb_hash}.json")), &(&gb, &ids)).unwrap();
+    let service = Service::start_with(root.path().into(), Offline);
+    wait_for(|| service.enabled.load(Ordering::Acquire));
+    wait_for(|| service.has_cached_achievements(gba_hash, 5));
+    assert!(!service.has_cached_achievements(unknown_hash, 5));
+    assert!(!service.has_cached_achievements(gba_hash, 4));
+    assert!(service.has_cached_achievements(gb_hash, 6));
+    assert!(!service.has_cached_achievements(gb_hash, 5));
+    assert!(!service.has_cached_achievements("not a hash", 5));
+}
+
+#[test]
 fn an_unopened_library_is_prepared_automatically_without_starting_sessions() {
     let root = configured();
     let rom = root.path().join("Games/GBA/Unopened.gba");
@@ -632,6 +656,7 @@ fn an_unopened_library_is_prepared_automatically_without_starting_sessions() {
     let hash = format!("{:x}", md5::compute(b"unopened ROM"));
     wait_for(|| store.dir.join(format!("{hash}.json")).exists());
     wait_for(|| service.sync_status() == SyncStatus::Ready);
+    assert!(service.has_cached_achievements(&hash, 5));
     let badge = badges::path(&store.dir, "12345").unwrap();
     assert_eq!(
         load_badge(&badge).unwrap().rgba,

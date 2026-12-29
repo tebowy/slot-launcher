@@ -12,7 +12,7 @@ mod tests;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 pub use badges::{load_badge, BadgeImage};
@@ -131,6 +131,9 @@ struct Status {
     // Shared only by the evaluator and HTTP workers, never gameplay/UI.
     presence: Mutex<Option<(u64, String)>>,
     indicators: Mutex<Option<IndicatorSnapshot>>,
+    /// Account-cached game definitions that have a RetroAchievements game ID,
+    /// by ROM hash: what the shelf's RA sticker is allowed to show.
+    cached_games: RwLock<BTreeMap<String, u32>>,
 }
 
 impl Status {
@@ -169,6 +172,51 @@ impl Status {
             3 => SyncStatus::Offline,
             _ => SyncStatus::Attention,
         }
+    }
+
+    fn valid_hash(hash: &str) -> bool {
+        hash.len() == 32 && hash.bytes().all(|b| b.is_ascii_hexdigit())
+    }
+
+    fn load_cached_games(&self, dir: &std::path::Path) {
+        let mut games = BTreeMap::new();
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("json") { continue; }
+            let Some(hash) = path.file_stem().and_then(|stem| stem.to_str()) else { continue };
+            if !Self::valid_hash(hash) { continue; }
+            let Ok((game, _)) = storage::read::<(
+                storage::Game,
+                std::collections::BTreeSet<u32>,
+            )>(&path) else { continue };
+            if game.id != 0 && supported_console(game.console) {
+                games.insert(hash.to_ascii_lowercase(), game.console);
+            }
+        }
+        *self.cached_games.write().unwrap_or_else(|e| e.into_inner()) = games;
+    }
+
+    fn remember_game(&self, hash: &str, game: &storage::Game) {
+        if !Self::valid_hash(hash) { return; }
+        let mut games = self.cached_games.write().unwrap_or_else(|e| e.into_inner());
+        let hash = hash.to_ascii_lowercase();
+        if game.id != 0 && supported_console(game.console) {
+            games.insert(hash, game.console);
+        } else {
+            games.remove(&hash);
+        }
+    }
+
+    fn has_cached_game(&self, hash: &str, console: u32) -> bool {
+        if !Self::valid_hash(hash) { return false; }
+        let lower;
+        let hash = if hash.bytes().any(|b| b.is_ascii_uppercase()) {
+            lower = hash.to_ascii_lowercase();
+            lower.as_str()
+        } else { hash };
+        let games = self.cached_games.read().unwrap_or_else(|e| e.into_inner());
+        games.get(hash)
+            .is_some_and(|&game_console| same_console(console, game_console))
     }
 }
 
@@ -351,6 +399,12 @@ impl Service {
         self.status.detail()
     }
 
+    /// Whether the account cache holds a recognized RetroAchievements game
+    /// for this ROM hash and console. The shelf sticker checks this.
+    pub fn has_cached_achievements(&self, hash: &str, console: u32) -> bool {
+        self.status.has_cached_game(hash, console)
+    }
+
     /// The Wi-Fi worker observed a new connection. Wake retries without blocking the UI.
     pub fn network_available(&self) {
         self.status.reconnect.store(true, Ordering::Release);
@@ -490,6 +544,7 @@ fn run(
             return;
         }
     };
+    status.load_cached_games(&store.lock().unwrap().dir);
     let (loads, load_rx) = mpsc::channel();
     let (prefetch_tx, prefetch_rx) = mpsc::channel();
     let (prepared_tx, prepared_rx) = mpsc::channel();

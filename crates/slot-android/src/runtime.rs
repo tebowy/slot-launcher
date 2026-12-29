@@ -127,6 +127,8 @@ enum Input {
     LinkNetworkError(String),
     LinkPeerRomConsent(i32),
     RaPrefetchHash(String, u32),
+    /// Android's RA Smart Cache index: cart SAF address -> ROM MD5.
+    RaIndex(std::collections::HashMap<String, String>),
     ExternalReturn,
     /// The Android game handed over came back (Home, Back, or it closed).
     AndroidReturn,
@@ -2288,6 +2290,8 @@ struct Engine {
     slot_faces: Option<(slot_gfx::TexId, slot_gfx::TexId)>,
     /// The focused cart's RetroAchievements sticker on the console bar.
     ra_slot_badge: slot_gfx::TexId,
+    /// Cart SAF address -> ROM MD5, from Android's RA Smart Cache index.
+    ra_rom_index: std::collections::HashMap<String, String>,
     slot_dark_faces: (slot_gfx::TexId, slot_gfx::TexId),
     /// Every console's slot bar in the current appearance's bar theme.
     home_slot_faces: [(slot_gfx::TexId, slot_gfx::TexId); slot_ui::bitmaps::CONSOLE_SLOTS],
@@ -2664,6 +2668,7 @@ impl Engine {
                 self.ra_signing_out = false;
                 self.ensure_ra_service();
             }
+            Input::RaIndex(index) => self.ra_rom_index = index,
             Input::RaPrefetchHash(hash, console) => {
                 // In-flight Android SAF scans from the old account must not
                 // relaunch native networking during a hot logout.
@@ -3969,7 +3974,8 @@ impl Engine {
                     pick_closer(self.slot_faces, self.home_closers, shelf.carts.get(shelf.index)), &mut commands);
                 if !self.inserted && matches!(self.overlay, ShelfOverlay::None)
                     && self.collection_picker.is_none() && self.collection_edit.is_none()
-                    && shelf.carts.get(shelf.index).is_some_and(supports_retroachievements)
+                    && shelf.carts.get(shelf.index).is_some_and(|cart|
+                        ra_badge_visible(cart, &self.ra_rom_index, self.ra_service.as_ref()))
                 {
                     let (x, y, w, h) = slot_ui::ra_slot_badge_rect();
                     commands.push(Draw::Tex { x, y, w, h, tex: self.ra_slot_badge, alpha: 1.0 });
@@ -4637,9 +4643,17 @@ fn next_nonempty_shelf(shelves: &[Shelf], current: usize, delta: i32) -> usize {
 /// The GBA's bar in `home_slot`'s order.
 const GBA_SLOT: usize = 6;
 
-/// Whether RetroAchievements supports the cart's system (PICO-8 and Android have no set).
-fn supports_retroachievements(cart: &slot_store::Cart) -> bool {
-    slot_achievements::supported_console(cart.platform.system().retroachievements)
+/// Whether the cart's system supports RetroAchievements and its cached game
+/// definition has a RetroAchievements game ID (not just a supported core).
+fn ra_badge_visible(
+    cart: &slot_store::Cart,
+    rom_index: &std::collections::HashMap<String, String>,
+    service: Option<&slot_achievements::Service>,
+) -> bool {
+    let console = cart.platform.system().retroachievements;
+    if !slot_achievements::supported_console(console) { return false; }
+    let Some(hash) = rom_index.get(cart.rom.to_string_lossy().as_ref()) else { return false; };
+    service.is_some_and(|service| service.has_cached_achievements(hash, console))
 }
 
 

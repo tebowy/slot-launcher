@@ -152,6 +152,26 @@ internal object RaSmartCache {
         }
     }
 
+    internal fun publishableHashes(entries: Map<String, Fingerprint>): Map<String, String> =
+        entries.mapNotNull { (uri, value) ->
+            val md5 = value.md5
+            if (uri.startsWith("content://") && uri.length <= 4096 &&
+                md5.length == 32 && md5.all { it in '0'..'9' || it in 'a'..'f' })
+                uri to md5 else null
+        }.toMap()
+
+    /** Send the cached SAF-hash index without network; safe on the worker. */
+    internal fun publishIndex(root: File, publish: (Map<String, String>) -> Unit) {
+        val shelf = File(root, "rom-library-cache-v1.json")
+        if (!shelf.isFile || shelf.length() !in 1L..MAX_LIBRARY_BYTES) return
+        val tree = try {
+            val data = JSONObject(shelf.readText(Charsets.UTF_8))
+            if (data.optInt("schema") != 1) return
+            data.optString("root")
+        } catch (_: Exception) { return }
+        publish(publishableHashes(loadIndex(root, tree)))
+    }
+
     private fun persistIndex(root: File, tree: String, entries: Map<String, Fingerprint>) {
         val array = JSONArray()
         for ((uri, value) in entries) {
@@ -183,6 +203,7 @@ internal object RaSmartCache {
         isPlaying: () -> Boolean,
         awaitForeground: () -> Unit,
         submit: (String, Int) -> Unit,
+        publish: (Map<String, String>) -> Unit,
     ) {
         val shelf = File(root, "rom-library-cache-v1.json")
         if (!shelf.isFile || shelf.length() !in 1L..MAX_LIBRARY_BYTES) return
@@ -229,6 +250,7 @@ internal object RaSmartCache {
                 }
                 if (fresh > 0 && fresh % 25 == 0) {
                     persistIndex(root, tree, updated)
+                    publish(publishableHashes(updated))
                     fresh = 0
                 }
             } catch (_: InterruptedException) {
@@ -239,6 +261,9 @@ internal object RaSmartCache {
                 // being prepared; no URI, file content or credentials in logs.
             }
         }
-        if (!Thread.currentThread().isInterrupted) persistIndex(root, tree, updated)
+        if (!Thread.currentThread().isInterrupted) {
+            persistIndex(root, tree, updated)
+            publish(publishableHashes(updated))
+        }
     }
 }
