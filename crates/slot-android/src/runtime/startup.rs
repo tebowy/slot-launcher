@@ -348,6 +348,7 @@ impl Engine {
             arcade_board: (String::new(), crate::settings::Bezel::ArcadeClassics),
             link_marks,
             ra_service: None,
+            ra_rom_index: Default::default(),
             ra_signing_out: false,
             buttons: 0,
             controls,

@@ -804,6 +804,7 @@ pub(crate) fn run(
                         }
                         storage::write(&dir.join(format!("{}.json", game.hash)), &(&data, &ids))
                             .map_err(|_| Failure::Invalid)?;
+                        status.remember_game(&game.hash, &data);
                         badges.prioritize(&data);
                         // A failed presence ping must not prevent a game
                         // whose definitions and unlocks are ready from activating.
@@ -860,6 +861,7 @@ pub(crate) fn run(
                         };
                         match result {
                             Ok(game) => {
+                                status.remember_game(&hash.0, &game);
                                 badges.enqueue(&game);
                                 let done = smart_queue.pop_front().unwrap();
                                 queued_hashes.remove(&done.0);
@@ -892,6 +894,7 @@ pub(crate) fn run(
                     match prefetch(&mut http, auth, &dir, &hash, 5) {
                         Ok(game) => {
                             crate::library::checked(&dir, path, now());
+                            status.remember_game(&hash, &game);
                             badges.enqueue(&game);
                         }
                         Err(Failure::Network) => return Err(Failure::Network),

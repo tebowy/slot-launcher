@@ -19,6 +19,12 @@ internal fun MainActivity.startRaSmartCache() {
     try {
         raSmartWorker.execute {
             try {
+                val publish: (Map<String, String>) -> Unit = { hashes ->
+                    runCatching { nativeRaSetIndex(JSONObject(hashes).toString()) }
+                        .onFailure { SlotLog.w(TAG, "RA index unavailable to shelf", it) }
+                }
+                // Show stickers for existing cached games even while offline.
+                RaSmartCache.publishIndex(filesDir, publish)
                 val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 val caps = manager?.getNetworkCapabilities(manager.activeNetwork)
                 if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true)
@@ -36,7 +42,8 @@ internal fun MainActivity.startRaSmartCache() {
                         if (Thread.currentThread().isInterrupted)
                             throw InterruptedException()
                     },
-                    submit = { hash, console -> nativeRaPrefetchHash(hash, console) })
+                    submit = { hash, console -> nativeRaPrefetchHash(hash, console) },
+                    publish = publish)
             } catch (_: Exception) {
                 SlotLog.w(TAG, "RA Smart Cache indexing postponed")
             } finally {
