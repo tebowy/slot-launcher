@@ -7,7 +7,7 @@ use super::*;
 fn frame_blending_option(core: Core, blending: crate::settings::Blending)
     -> Option<(&'static str, &'static str)>
 {
-    use crate::settings::Blending::{Ghosting, Mix, MixSmart, Off};
+    use crate::settings::Blending::{Ghosting, InCore, Mix, MixSmart, Off};
     match (core, blending) {
         (Core::Mgba, Off) => Some(("mgba_interframe_blending", "OFF")),
         (Core::Mgba, Mix) => Some(("mgba_interframe_blending", "mix")),
@@ -18,7 +18,31 @@ fn frame_blending_option(core: Core, blending: crate::settings::Blending)
         (Core::Gambatte, Ghosting) => Some(("gambatte_mix_frames", "lcd_ghosting")),
         (Core::Gpsp, Off) => Some(("gpsp_frame_mixing", "disabled")),
         (Core::Gpsp, _) => Some(("gpsp_frame_mixing", "enabled")),
+        (Core::GenesisPlusGx, InCore) => Some(("genesis_plus_gx_lcd_filter", "enabled")),
+        (Core::Handy, InCore) => Some(("handy_lcd_ghosting", "3frames")),
         _ => None,
+    }
+}
+
+/// Core LCD filters that would blend the picture a second time with slot.'s
+/// Frame Blending: Game Gear's in Genesis Plus GX and Lynx's in Handy stay
+/// off while slot.'s own blender handles them. InCore leaves them to the core.
+fn core_lcd_ghosting_off(core: Core, blending: crate::settings::Blending) -> Option<(&'static str, &'static str)> {
+    if blending == crate::settings::Blending::InCore { return None; }
+    match core {
+        Core::GenesisPlusGx => Some(("genesis_plus_gx_lcd_filter", "disabled")),
+        Core::Handy => Some(("handy_lcd_ghosting", "disabled")),
+        _ => None,
+    }
+}
+
+fn slot_blending_mode(blending: crate::settings::Blending) -> crate::frame_blend::Mode {
+    use crate::settings::Blending::{Ghosting, InCore, Mix, MixSmart, Off};
+    match blending {
+        Off => crate::frame_blend::Mode::Off,
+        Mix => crate::frame_blend::Mode::Mix,
+        MixSmart => crate::frame_blend::Mode::MixSmart,
+        Ghosting | InCore => crate::frame_blend::Mode::Ghosting,
     }
 }
 
@@ -439,23 +463,25 @@ impl GameSession {
 
     /// Frame Blending, as slot. original: the Game Boy cores mix frames
     /// themselves (gpSP has no Ghosting: Mix instead; Gambatte has no
-    /// Smart: Mix instead); the others leave it to slot. (slot_blending).
-    /// Calls with an unchanged value cost nothing.
+    /// Smart: Mix instead); the Game Gear, WonderSwan, Lynx and the rest
+    /// leave it to slot. (slot_blending), with the Game Gear's and Lynx's
+    /// in-core LCD filters turned off so the picture is never blended twice.
+    /// InCore uses those filters themselves. Calls with an unchanged value
+    /// cost nothing.
     pub fn set_frame_blending(&mut self, blending: crate::settings::Blending) {
-        use crate::settings::Blending::{Ghosting, Mix, MixSmart, Off};
         if self.blending == Some(blending) { return; }
         self.blending = Some(blending);
-        let option = frame_blending_option(self.core_kind, blending);
-        match option {
+        match frame_blending_option(self.core_kind, blending) {
             Some((key, value)) => {
                 self.slot_blending = crate::frame_blend::Mode::Off;
                 self.set_core_option(key, value);
             }
-            None => self.slot_blending = match blending {
-                Off => crate::frame_blend::Mode::Off,
-                Mix | MixSmart => crate::frame_blend::Mode::Mix,
-                Ghosting => crate::frame_blend::Mode::Ghosting,
-            },
+            None => {
+                if let Some((key, value)) = core_lcd_ghosting_off(self.core_kind, blending) {
+                    self.set_core_option(key, value);
+                }
+                self.slot_blending = slot_blending_mode(blending);
+            }
         }
     }
 
@@ -575,5 +601,31 @@ mod tests {
             Some(("gambatte_mix_frames", "lcd_ghosting")));
         assert_eq!(frame_blending_option(Core::Gpsp, Blending::MixSmart),
             Some(("gpsp_frame_mixing", "enabled")));
+    }
+
+    #[test]
+    fn game_gear_and_lynx_use_slot_blending_and_turn_their_in_core_filters_off() {
+        for blending in [Blending::Off, Blending::Mix, Blending::MixSmart, Blending::Ghosting] {
+            assert_eq!(core_lcd_ghosting_off(Core::GenesisPlusGx, blending),
+                Some(("genesis_plus_gx_lcd_filter", "disabled")));
+            assert_eq!(core_lcd_ghosting_off(Core::Handy, blending),
+                Some(("handy_lcd_ghosting", "disabled")));
+            assert_eq!(core_lcd_ghosting_off(Core::Gearsystem, blending), None);
+            assert_eq!(core_lcd_ghosting_off(Core::BeetleLynx, blending), None);
+        }
+        assert_eq!(core_lcd_ghosting_off(Core::GenesisPlusGx, Blending::InCore), None);
+        assert_eq!(core_lcd_ghosting_off(Core::Handy, Blending::InCore), None);
+        assert_eq!(frame_blending_option(Core::GenesisPlusGx, Blending::InCore),
+            Some(("genesis_plus_gx_lcd_filter", "enabled")));
+        assert_eq!(frame_blending_option(Core::Handy, Blending::InCore),
+            Some(("handy_lcd_ghosting", "3frames")));
+        for core in [Core::GenesisPlusGx, Core::Gearsystem, Core::BeetleCygne, Core::Handy, Core::BeetleLynx] {
+            assert_eq!(frame_blending_option(core, Blending::MixSmart), None, "{core:?}");
+        }
+        assert_eq!(slot_blending_mode(Blending::Mix), crate::frame_blend::Mode::Mix);
+        assert_eq!(slot_blending_mode(Blending::MixSmart), crate::frame_blend::Mode::MixSmart);
+        assert_eq!(slot_blending_mode(Blending::Ghosting), crate::frame_blend::Mode::Ghosting);
+        assert_eq!(slot_blending_mode(Blending::InCore), crate::frame_blend::Mode::Ghosting,
+            "a core without its own filter falls back to slot ghosting");
     }
 }
