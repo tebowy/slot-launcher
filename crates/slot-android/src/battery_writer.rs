@@ -116,13 +116,9 @@ impl Drop for BatteryWriter {
 mod tests {
     use super::*;
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn root() -> PathBuf {
-        let id = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let p = std::env::temp_dir().join(format!("slot-battery-f7-{}-{id}", std::process::id()));
-        fs::create_dir_all(&p).unwrap();
-        p
+    fn root() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
     }
 
     fn job(root: &std::path::Path, value: u8) -> BatterySnapshot {
@@ -136,22 +132,23 @@ mod tests {
 
     #[test]
     fn periodic_snapshot_is_persisted_before_explicit_barrier() {
-        let root = root();
+        let dir = root();
+        let root = dir.path();
         let mut writer = BatteryWriter::spawn().unwrap();
-        writer.enqueue(job(&root, 7)).unwrap();
+        writer.enqueue(job(root, 7)).unwrap();
         assert!(writer.busy());
         writer.flush().unwrap();
         assert!(!writer.busy());
         assert_eq!(fs::read(root.join("game.srm")).unwrap(), vec![7; 8192]);
         assert_eq!(fs::read(root.join("game.rtc")).unwrap(), vec![7; 32]);
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn newer_mandatory_checkpoint_cannot_be_overwritten_by_prior_async_job() {
-        let root = root();
+        let dir = root();
+        let root = dir.path();
         let mut writer = BatteryWriter::spawn().unwrap();
-        writer.enqueue(job(&root, 0x11)).unwrap();
+        writer.enqueue(job(root, 0x11)).unwrap();
         // This is the exact ordering used by Save & Eject / Suspend / Link.
         writer.flush().unwrap();
         atomic_write(&root.join("game.srm"), &vec![0xAA; 8192]).unwrap();
@@ -159,45 +156,45 @@ mod tests {
         drop(writer);
         assert_eq!(fs::read(root.join("game.srm")).unwrap(), vec![0xAA; 8192]);
         assert_eq!(fs::read(root.join("game.rtc")).unwrap(), vec![0xBB; 32]);
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn single_pending_generation_never_queues_stale_second_write() {
-        let root = root();
+        let dir = root();
+        let root = dir.path();
         let mut writer = BatteryWriter::spawn().unwrap();
-        writer.enqueue(job(&root, 1)).unwrap();
-        assert!(writer.enqueue(job(&root, 2)).is_err());
+        writer.enqueue(job(root, 1)).unwrap();
+        assert!(writer.enqueue(job(root, 2)).is_err());
         writer.flush().unwrap();
-        writer.enqueue(job(&root, 3)).unwrap();
+        writer.enqueue(job(root, 3)).unwrap();
         writer.flush().unwrap();
         assert_eq!(fs::read(root.join("game.srm")).unwrap(), vec![3; 8192]);
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn rtc_failure_is_reported_even_when_sram_write_succeeds() {
-        let root = root();
+        let dir = root();
+        let root = dir.path();
         // A directory at the RTC destination makes rename fail, regardless
         // of the host user's permissions. The SRAM must remain good.
         fs::create_dir(root.join("game.rtc")).unwrap();
         let mut writer = BatteryWriter::spawn().unwrap();
-        writer.enqueue(job(&root, 8)).unwrap();
+        writer.enqueue(job(root, 8)).unwrap();
         let error = writer.flush().unwrap_err();
         assert!(error.contains("RTC save"), "{error}");
         assert_eq!(fs::read(root.join("game.srm")).unwrap(), vec![8; 8192]);
         fs::remove_dir(root.join("game.rtc")).unwrap();
-        writer.enqueue(job(&root, 9)).unwrap();
+        writer.enqueue(job(root, 9)).unwrap();
         writer.flush().unwrap();
         assert_eq!(fs::read(root.join("game.rtc")).unwrap(), vec![9; 32]);
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn battery_failure_is_not_masked_by_a_successful_rtc_write() {
-        let root = root();
+        let dir = root();
+        let root = dir.path();
         let mut writer = BatteryWriter::spawn().unwrap();
-        let mut broken = job(&root, 0x31);
+        let mut broken = job(root, 0x31);
         // Reproducible missing-parent error without platform-specific chmod.
         broken.save = root.join("missing-parent").join("game.srm");
         writer.enqueue(broken).unwrap();
@@ -205,22 +202,21 @@ mod tests {
         assert!(error.contains("Battery save"), "{error}");
         assert_eq!(fs::read(root.join("game.rtc")).unwrap(), vec![0x31; 32]);
         // A later, fully valid generation must supersede that partial write.
-        writer.enqueue(job(&root, 0x42)).unwrap();
+        writer.enqueue(job(root, 0x42)).unwrap();
         writer.flush().unwrap();
         assert_eq!(fs::read(root.join("game.srm")).unwrap(), vec![0x42; 8192]);
         assert_eq!(fs::read(root.join("game.rtc")).unwrap(), vec![0x42; 32]);
         drop(writer);
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn dropping_session_waits_for_queued_write() {
-        let root = root();
+        let dir = root();
+        let root = dir.path();
         {
             let mut writer = BatteryWriter::spawn().unwrap();
-            writer.enqueue(job(&root, 4)).unwrap();
+            writer.enqueue(job(root, 4)).unwrap();
         }
         assert_eq!(fs::read(root.join("game.srm")).unwrap(), vec![4; 8192]);
-        fs::remove_dir_all(root).unwrap();
     }
 }
