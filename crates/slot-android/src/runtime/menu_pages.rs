@@ -661,7 +661,7 @@ impl Engine {
     }
 
     /// Settings > Interface's rows.
-    pub(super) fn general_rows(&self) -> Vec<usize> { INTERFACE_PAGE_ROWS.to_vec() }
+    pub(super) fn general_rows(&self) -> Vec<usize> { interface_page(&self.settings).0 }
 
     /// Interface > Wallpaper's rows shown but idle (Siham 2026-11-09):
     /// Blur over None, a shelf's looks while it shows General's (they are
@@ -719,7 +719,12 @@ impl Engine {
                 self.rebuild_test_shelf();
                 self.persist_settings();
             }
-            58 if confirm => self.overlay = ShelfOverlay::InterfaceSettings { row: 0 },
+            58 | 205 if confirm => self.overlay = ShelfOverlay::InterfaceSettings { row: 0 },
+            204 => {
+                // CLASSIC -> PIXEL -> OFF (the other way on Left).
+                self.settings.change(INFO_BAR_KEY, right);
+                self.persist_settings();
+            }
             _ => {}
         }
     }

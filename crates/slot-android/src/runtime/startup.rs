@@ -82,10 +82,13 @@ impl Engine {
             made.cached, made.made, made.ready_ms));
         let mut pixels = pictures.into_iter();
         let mut next = || pixels.next().expect("every start picture decoded");
+        let mut slot_edges: Vec<(slot_gfx::TexId, slot_ui::SlotEdge)> = Vec::new();
         // Both official themes are cached once. Toggling doesn't allocate
         // textures on the GL thread or shift the original Slot animation.
-        let slot_dark_faces = (upload_start_picture(&mut gpu, next()), upload_start_picture(&mut gpu, next()));
-        let slot_light_faces = (upload_start_picture(&mut gpu, next()), upload_start_picture(&mut gpu, next()));
+        let slot_dark_faces = (upload_slot_picture(&mut gpu, next(), &mut slot_edges),
+            upload_slot_picture(&mut gpu, next(), &mut slot_edges));
+        let slot_light_faces = (upload_slot_picture(&mut gpu, next(), &mut slot_edges),
+            upload_slot_picture(&mut gpu, next(), &mut slot_edges));
         let footer_inked_dark_at_start = settings.appearance.def().light;
         // The console bars of the theme on screen now; the other two themes'
         // (two thirds of them) go to the GPU after the first frames, a few
@@ -95,7 +98,7 @@ impl Engine {
         let home_slot_themes = [0usize, 1, 2].map(|theme| [(); slot_ui::bitmaps::CONSOLE_SLOTS].map(|_| {
             let mut one = |gpu: &mut Compositor| {
                 let picture = next();
-                if theme == bar_theme { return upload_start_picture(gpu, picture); }
+                if theme == bar_theme { return upload_slot_picture(gpu, picture, &mut slot_edges); }
                 let tex = gpu.create_texture(1, 1, &[0; 4]);
                 pending_bars.push((tex, picture));
                 tex
@@ -830,6 +833,8 @@ impl Engine {
             menu_repeat_dispatch: false,
             platform_shown_at: has_multiple_systems.then_some(now),
             selected_title_name: String::new(),
+            pixel_bar: PixelBarState::new(),
+            slot_edges,
             selected_title_face: Printed::default(),
             selected_title_texture: None,
         }.with_shelf_wallpapers(visuals_root.as_deref()))
@@ -846,10 +851,17 @@ impl Engine {
 
     /// Up to `limit` of the other bar themes' console bars to the GPU.
     pub(super) fn upload_pending_bars(&mut self, limit: usize) {
-        for (tex, picture) in self.pending_bars.drain(..limit.min(self.pending_bars.len())) {
+        let count = limit.min(self.pending_bars.len());
+        let drained: Vec<_> = self.pending_bars.drain(..count).collect();
+        for (tex, picture) in drained {
+            let edge = slot_edge_of(&picture);
             match picture {
                 StartPicture::Texture(rgba, w, h) => self.gpu.update_texture(tex, w, h, &rgba),
                 StartPicture::Face(face) => self.gpu.update_face(tex, &face),
+            }
+            if let Some(edge) = edge {
+                self.slot_edges.retain(|(t, _)| *t != tex);
+                self.slot_edges.push((tex, edge));
             }
             self.gpu.pack_static_recovery(tex);
         }
@@ -988,6 +1000,29 @@ pub(super) fn upload_start_picture(gpu: &mut Compositor, picture: StartPicture) 
         StartPicture::Texture(rgba, w, h) => gpu.create_texture(w, h, &rgba),
         StartPicture::Face(face) => gpu.create_face(&face),
     }
+}
+
+/// A slot bar's housing colour and bevel, kept for the Pixel Bar's frame.
+fn slot_edge_of(picture: &StartPicture) -> Option<slot_ui::SlotEdge> {
+    match picture {
+        StartPicture::Texture(rgba, w, h) if *w >= *h * 11 => Some(slot_ui::slot_edge(rgba, *w, *h)),
+        StartPicture::Face(face) => {
+            let (w, h) = slot_ui::Face::texels(face);
+            (w >= h * 11).then(|| slot_ui::slot_edge(slot_ui::Face::rgba(face), w, h))
+        }
+        _ => None,
+    }
+}
+
+fn upload_slot_picture(gpu: &mut Compositor, picture: StartPicture,
+    slot_edges: &mut Vec<(slot_gfx::TexId, slot_ui::SlotEdge)>) -> slot_gfx::TexId {
+    let edge = slot_edge_of(&picture);
+    let tex = upload_start_picture(gpu, picture);
+    if let Some(edge) = edge {
+        slot_edges.retain(|(t, _)| *t != tex);
+        slot_edges.push((tex, edge));
+    }
+    tex
 }
 
 /// Makes StartJob::all() on up to four threads; joined once GL is up.

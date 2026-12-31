@@ -162,6 +162,9 @@ impl Engine {
     /// Over a menu page: at the top right, in the page's colours.
     pub(super) fn draw_menu_task_pill(&mut self, out: &mut Vec<Draw>) {
         if self.game.is_some() || self.progress > 0.0
+            // Only the Status Bar has the sync and task states: not the Pixel
+            // Bar (they are in its text) nor OFF.
+            || self.settings.info_bar_mode() != InfoBar::Status
             // About: it would cover the version's label (Siham 2026-11-25).
             || matches!(self.overlay, ShelfOverlay::None | ShelfOverlay::CartStudio | ShelfOverlay::Shelves { .. }
                 | ShelfOverlay::About { .. }) { return; }

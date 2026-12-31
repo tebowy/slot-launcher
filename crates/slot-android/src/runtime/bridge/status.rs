@@ -132,3 +132,12 @@ pub extern "system" fn Java_fyi_slot_konkr_MainActivity_nativeSetTaskPill(
 pub extern "system" fn Java_fyi_slot_konkr_MainActivity_nativeSetStatusIconsWidth(
     _env: *mut c_void, _this: *mut c_void, width: jint,
 ) { STATUS_ICONS_W.store(width.clamp(0, 400) as u32, Ordering::Release); }
+
+/// What Android's status icons show, for the Pixel Bar to draw (see PIXEL_ICONS).
+/// Sent only while the Pixel Bar is on.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_fyi_slot_konkr_MainActivity_nativeSetPixelIcons(
+    _env: *mut c_void, _this: *mut c_void, state: jint,
+) {
+    PIXEL_ICONS.store(state, Ordering::Release);
+}
