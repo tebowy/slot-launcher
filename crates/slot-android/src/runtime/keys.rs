@@ -823,14 +823,14 @@ impl Engine {
                 },
                 ShelfOverlay::InterfaceSettings { row } => match code {
                     19 | 20 | 102 | 103 => self.overlay = ShelfOverlay::InterfaceSettings {
-                        row: move_menu_row(row, code, interface_rows().0.len(), self.menu_repeat_dispatch),
+                        row: move_menu_row(row, code, interface_rows(&self.settings).0.len(), self.menu_repeat_dispatch),
                     },
                     21 | 22 | 96 => {
-                        if let Some(&key) = interface_rows().1.get(row) {
+                        if let Some(key) = interface_rows(&self.settings).1.get(row).copied() {
                             self.change_setting(key, code != 21);
                         }
                     },
-                    97 => self.overlay = ShelfOverlay::GeneralSettings { row: INTERFACE_STATUS_ROW },
+                    97 => self.overlay = ShelfOverlay::GeneralSettings { row: interface_page(&self.settings).0.len() - 1 },
                     108 => self.overlay = ShelfOverlay::None,
                     _ => {}
                 },

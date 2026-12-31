@@ -823,15 +823,16 @@ impl Engine {
                 self.draw_original_style_menu(26, settings_rows(), row, out);
             }
             ShelfOverlay::GeneralSettings { row } => {
-                self.draw_settings_menu(82, &INTERFACE_PAGE_ROWS, row, &INTERFACE_PAGE_KEYS, out);
+                let (rows, keys) = interface_page(&self.settings);
+                self.draw_settings_menu(82, &rows, row.min(rows.len() - 1), &keys, out);
             }
             ShelfOverlay::WallpaperSettings { row } => {
                 let (rows, keys) = self.wallpaper_rows();
                 self.draw_settings_menu(148, &rows, row.min(rows.len() - 1), &keys, out);
             }
             ShelfOverlay::InterfaceSettings { row } => {
-                let (rows, keys) = interface_rows();
-                self.draw_settings_menu(59, rows, row, keys, out);
+                let (rows, keys) = interface_rows(&self.settings);
+                self.draw_settings_menu(59, &rows, row.min(rows.len() - 1), &keys, out);
             }
             ShelfOverlay::RotateSettings { row } => {
                 self.draw_settings_menu(147, &ROTATE_ROWS, row, &ROTATE_KEYS, out);
@@ -988,7 +989,14 @@ impl Engine {
             | ShelfOverlay::Organizer { .. } =>
                 self.draw_controls(out),
             ShelfOverlay::Core => {
+                let from = out.len();
                 self.draw_original_core_picker(out);
+                // It opens from the cart on the shelf, which the Pixel Bar at the
+                // bottom has lifted on screen.
+                let lift = self.pixel_bar_lift();
+                if lift > 0.0 {
+                    for draw in &mut out[from..] { *draw = lifted_by(*draw, lift); }
+                }
             }
             ShelfOverlay::States => {
                 // Rendered separately as full-screen original Slot Polaroids.

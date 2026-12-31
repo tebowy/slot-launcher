@@ -107,12 +107,13 @@ impl Engine {
             _ => (StartJob::all().iter().map(|_| None).collect(), std::sync::mpsc::channel().1),
         };
         steps.mark("start pictures");
+        let mut slot_edges: Vec<(slot_gfx::TexId, slot_ui::SlotEdge)> = Vec::new();
         // A picture that follows gets an empty texture now, its pixels once
         // the first frames are out (upload_pending_bars).
         let mut pixels = pictures.into_iter().enumerate();
         let mut pending_bars = Vec::new();
         let mut next = |gpu: &mut Compositor| match pixels.next().expect("every start picture") {
-            (_, Some(picture)) => upload_start_picture(gpu, picture),
+            (_, Some(picture)) => upload_slot_picture(gpu, picture, &mut slot_edges),
             (job, None) => {
                 let tex = gpu.create_texture(1, 1, &[0; 4]);
                 pending_bars.push((tex, job));
@@ -638,6 +639,8 @@ impl Engine {
             menu_repeat_dispatch: false,
             platform_shown_at: has_multiple_systems.then_some(now),
             selected_title_name: String::new(),
+            pixel_bar: PixelBarState::new(),
+            slot_edges,
             selected_title_face: Printed::default(),
             selected_title_texture: None,
         };
@@ -659,11 +662,16 @@ impl Engine {
                 let Some(picture) = picture else { continue };
                 let Some(at) = self.pending_bars.iter().position(|(_, pending)| *pending == job) else { continue };
                 let (tex, _) = self.pending_bars.swap_remove(at);
+                let edge = slot_edge_of(&picture);
                 let (rgba, w, h) = match picture {
                     StartPicture::Texture(rgba, w, h) => (rgba, w, h),
                     StartPicture::Face(face) => { let (w, h) = slot_ui::Face::texels(&face); (face.rgba, w, h) }
                 };
                 self.gpu.update_texture_owned(tex, w, h, rgba);
+                if let Some(edge) = edge {
+                    self.slot_edges.retain(|(t, _)| *t != tex);
+                    self.slot_edges.push((tex, edge));
+                }
                 if matches!(StartJob::all()[job], StartJob::Band(_) | StartJob::ConsoleBand(..)) {
                     self.gpu.pack_static_recovery(tex);
                 }
@@ -852,9 +860,14 @@ impl Engine {
             };
             let Some(at) = self.pending_bars.iter().position(|(_, pending)| *pending == job) else { continue };
             let (tex, _) = self.pending_bars.swap_remove(at);
+            let edge = slot_edge_of(&picture);
             match picture {
                 StartPicture::Texture(rgba, w, h) => self.gpu.update_texture(tex, w, h, &rgba),
                 StartPicture::Face(face) => self.gpu.update_face(tex, &face),
+            }
+            if let Some(edge) = edge {
+                self.slot_edges.retain(|(t, _)| *t != tex);
+                self.slot_edges.push((tex, edge));
             }
             self.gpu.pack_static_recovery(tex);
         }
@@ -1025,6 +1038,29 @@ pub(super) fn upload_start_picture(gpu: &mut Compositor, picture: StartPicture) 
             gpu.create_texture_owned(w, h, face.rgba)
         }
     }
+}
+
+/// A slot bar's housing colour and bevel, kept for the Pixel Bar's frame.
+fn slot_edge_of(picture: &StartPicture) -> Option<slot_ui::SlotEdge> {
+    match picture {
+        StartPicture::Texture(rgba, w, h) if *w >= *h * 11 => Some(slot_ui::slot_edge(rgba, *w, *h)),
+        StartPicture::Face(face) => {
+            let (w, h) = slot_ui::Face::texels(face);
+            (w >= h * 11).then(|| slot_ui::slot_edge(slot_ui::Face::rgba(face), w, h))
+        }
+        _ => None,
+    }
+}
+
+fn upload_slot_picture(gpu: &mut Compositor, picture: StartPicture,
+    slot_edges: &mut Vec<(slot_gfx::TexId, slot_ui::SlotEdge)>) -> slot_gfx::TexId {
+    let edge = slot_edge_of(&picture);
+    let tex = upload_start_picture(gpu, picture);
+    if let Some(edge) = edge {
+        slot_edges.retain(|(t, _)| *t != tex);
+        slot_edges.push((tex, edge));
+    }
+    tex
 }
 
 /// What the shelf's pictures and the menus' words are made beside.
