@@ -101,12 +101,9 @@ internal class SlotUpdater(private val context: Context, private val notify: (In
     private fun version() = context.packageManager.getPackageInfo(
         context.packageName, 0).versionName.orEmpty()
 
-    fun enabled(): Boolean = prefs.getBoolean("enabled", true)
-    fun toggle(): Boolean {
-        val value = !enabled()
-        prefs.edit().putBoolean("enabled", value).apply()
-        return value
-    }
+    /** This fork does not check upstream releases. */
+    fun enabled(): Boolean = false
+    fun toggle(): Boolean = enabled()
 
     private fun publish(status: Int, text: String = "") {
         Handler(Looper.getMainLooper()).post { notify(status, text.take(48)) }
@@ -122,20 +119,8 @@ internal class SlotUpdater(private val context: Context, private val notify: (In
         // A permission/installer round trip must not replace DOWNLOADING
         // or READY with stale metadata while the worker is still running.
         if (running.get()) return
-        // Cached metadata must be tied to the installed version that fetched it.
-        if (prefs.getString("installed", "") == version()) {
-            val name = prefs.getString("latest", "").orEmpty()
-            val page = prefs.getString("page", "").orEmpty()
-            val apk = prefs.getString("apk", "").orEmpty()
-            val sha = prefs.getString("sha", "").orEmpty()
-            if (SlotUpdatePolicy.newer(name, version()) &&
-                SlotUpdatePolicy.releasePage(page) && allowedAsset(apk) &&
-                sha.matches(Regex("[0-9a-fA-F]{64}"))) {
-                latest = Release(name, page, apk, sha)
-            }
-        }
+        latest = null
         refreshVisibleStatus()
-        check(false)
     }
 
     fun refreshVisibleStatus() {
@@ -173,7 +158,7 @@ internal class SlotUpdater(private val context: Context, private val notify: (In
     }
 
     fun check(manual: Boolean) {
-        if (!manual && !enabled()) return
+        if (!enabled()) return
         // Automatic checks wait for a validated network; explicit checks may
         // start during Android's brief network-validation window.
         if (!manual && !network()) return
@@ -272,6 +257,7 @@ internal class SlotUpdater(private val context: Context, private val notify: (In
      * digest, installed-package identity, signer and version are rechecked
      * on the existing worker. A partial file is never handed to Android. */
     fun downloadAndInstall(onVerified: (File) -> Unit) {
+        if (!enabled()) return
         val cached = latest ?: return
         if (!running.compareAndSet(false, true)) return
         publish(if (ready(cached)) READY else DOWNLOADING, cached.version)
