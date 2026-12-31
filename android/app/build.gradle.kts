@@ -48,6 +48,19 @@ android {
             applicationIdSuffix = ".diag"
             versionNameSuffix = "-mac-lab"
             isDebuggable = true
+            manifestPlaceholders["appLabel"] = "slot-t"
+        }
+        // The .diag install without debuggability: ART AOT-compiles the DEX
+        // instead of interpreting it, while keeping the debug id and lab
+        // behavior so it replaces the debug .diag app in place.
+        create("aot") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".diag"
+            versionNameSuffix = "-mac-lab-aot"
+            isDebuggable = false
+            manifestPlaceholders["appLabel"] = "slot-t"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 
@@ -71,6 +84,9 @@ android {
             getByName("debug") {
                 signingConfig = signingConfigs.getByName("slotPersistent")
             }
+            getByName("aot") {
+                signingConfig = signingConfigs.getByName("slotPersistent")
+            }
             getByName("release") {
                 // Release candidates must be non-debuggable while preserving
                 // the same update-compatible signing certificate as debug RCs.
@@ -92,6 +108,7 @@ android {
         }
     }
     sourceSets.getByName("beta").java.srcDir("src/release/java")
+    sourceSets.getByName("aot").java.srcDir("src/debug/java")
 
     // Original Slot label font (SIL OFL) for a visually consistent account panel.
     // Include the accompanying OFL license from the same upstream source directory.

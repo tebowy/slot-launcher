@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux/macOS KONKR native build plus debug APK; CI also assembles signed Release.
+# Linux/macOS KONKR native build plus an APK (debug by default, aot for SLOT_BUILD_VARIANT=aot); CI also assembles signed Release.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -54,5 +54,13 @@ if [ "${SLOT_NATIVE_STRIP:-1}" = "1" ]; then
     echo "Trimmed $lib metadata: $before -> $after bytes"
   done
 fi
-(cd android && gradle --no-daemon assembleDebug)
-echo "APK: android/app/build/outputs/apk/debug/app-debug.apk"
+VARIANT="${SLOT_BUILD_VARIANT:-debug}"
+case "$VARIANT" in
+  debug) GRADLE_TASK=assembleDebug; APK_REL=debug/app-debug.apk ;;
+  aot) GRADLE_TASK=assembleAot; APK_REL=aot/app-aot.apk ;;
+  release) GRADLE_TASK=assembleRelease; APK_REL=release/app-release.apk ;;
+  beta) GRADLE_TASK=assembleBeta; APK_REL=beta/app-beta.apk ;;
+  *) echo "Unknown SLOT_BUILD_VARIANT: $VARIANT" >&2; exit 1 ;;
+esac
+(cd android && gradle --no-daemon "$GRADLE_TASK")
+echo "APK: android/app/build/outputs/apk/$APK_REL"
