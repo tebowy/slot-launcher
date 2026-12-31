@@ -48,6 +48,7 @@ android {
             applicationIdSuffix = ".diag"
             versionNameSuffix = "-mac-lab"
             isDebuggable = true
+            manifestPlaceholders["appLabel"] = "slot-t"
         }
     }
 
