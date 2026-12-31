@@ -57,7 +57,7 @@ internal fun Romm.games(context: Context, system: Console, counted: (Int) -> Uni
                 val title = if (neoGeo) NeoGeoSets.title(context, game.file).ifEmpty { game.title }
                     else ArcadeSets.shelfTitle(sets.getValue(ArcadeSets.setOf(game.file)))
                 games += Game(game.id, if (neoGeo) Systems.NEOGEO else Systems.ARCADE, game.slug, game.file, title,
-                    game.size, game.crc, game.regions, game.revision)
+                    game.size, game.crc, game.regions, game.revision, game.fileId, game.raId)
             }
         } else games += read
         read.clear()
@@ -107,6 +107,7 @@ internal fun Romm.readGame(reader: JsonReader, system: Console): Game? {
     var stem = ""
     var size = -1L
     var crc = ""
+    var raId = 0L
     val remoteFiles = ArrayList<RemoteFile>()
     val regions = ArrayList<String>()
     var revision = ""
@@ -125,6 +126,7 @@ internal fun Romm.readGame(reader: JsonReader, system: Console): Game? {
             "fs_name_no_ext" -> stem = string()
             "fs_size_bytes" -> size = string().toLongOrNull() ?: -1L
             "crc_hash" -> crc = string()
+            "ra_id" -> raId = string().toLongOrNull() ?: 0L
             "revision" -> revision = string()
             "regions" -> if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                 reader.beginArray()
@@ -178,7 +180,7 @@ internal fun Romm.readGame(reader: JsonReader, system: Console): Game? {
     return Game(id, system.platform, system.slug, chosen, title.trim(),
         picked?.size?.takeIf { it > 0 } ?: size,
         crcHash?.uppercase(Locale.ROOT).orEmpty(), regions.joinToString(", "),
-        revision.takeIf { it != "null" }.orEmpty().trim(), picked?.id ?: 0L)
+        revision.takeIf { it != "null" }.orEmpty().trim(), picked?.id ?: 0L, raId)
 }
 
 /** Whether a file name is a cartridge slot. plays for this system. */
@@ -214,7 +216,8 @@ internal fun Romm.storeLibrary(context: Context, games: List<Game>, favorites: S
     val account = account(context) ?: return
     val list = JSONArray()
     for (g in games) list.put(JSONArray().put(g.id).put(g.platform).put(g.slug).put(g.file)
-        .put(g.title).put(g.size).put(g.crc).put(g.regions).put(g.revision).put(g.fileId))
+        .put(g.title).put(g.size).put(g.crc).put(g.regions).put(g.revision).put(g.fileId)
+        .put(g.raId))
     val json = JSONObject().put("server", account.server).put("user", account.user)
         .put("games", list)
     if (favorites != null) json.put("favorites", JSONArray(favorites.toList()))
@@ -241,7 +244,8 @@ internal fun Romm.cachedLibrary(context: Context): Pair<List<Game>, Set<Long>?>?
             val games = (0 until list.length()).mapNotNull { i ->
                 val g = list.getJSONArray(i)
                 val game = Game(g.getLong(0), g.getString(1), g.getString(2), g.getString(3), g.getString(4),
-                    g.getLong(5), g.getString(6), g.optString(7), g.optString(8), g.optLong(9, 0L))
+                    g.getLong(5), g.getString(6), g.optString(7), g.optString(8), g.optLong(9, 0L),
+                    g.optLong(10, 0L))
                 game.takeIf { it.fileId > 0 || supportedRomFile(it.platform, it.file) }
             }
             val favorites = json.optJSONArray("favorites")?.let { a ->
