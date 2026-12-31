@@ -72,7 +72,7 @@ internal fun Romm.download(context: Context, tree: Uri, game: Game, progress: (L
             DocumentsContract.deleteDocument(context.contentResolver, it)
         }
     }
-    val path = "/api/roms/${game.id}/content/" + URLEncoder.encode(game.file, "UTF-8").replace("+", "%20")
+    val path = contentPath(game)
     var connection = open(account.server + path, "GET", authorization(context, account))
     connection.readTimeout = 60_000
     try {
@@ -103,6 +103,14 @@ internal fun Romm.download(context: Context, tree: Uri, game: Game, progress: (L
     } finally {
         connection.disconnect()
     }
+}
+
+/** The content URL for a game's file. `file_ids` asks a multi-file RomM
+ *  game for just its cartridge, never its guides or manuals. */
+internal fun Romm.contentPath(game: Game): String {
+    val name = URLEncoder.encode(game.file, "UTF-8").replace("+", "%20")
+    val file = if (game.fileId > 0) "?file_ids=${game.fileId}" else ""
+    return "/api/roms/${game.id}/content/$name$file"
 }
 
 internal fun Romm.copy(input: InputStream, out: OutputStream, total: Long, progress: (Long, Long) -> Unit) {

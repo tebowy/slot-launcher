@@ -7,6 +7,7 @@ import android.util.JsonToken
 import fyi.slot.konkr.Romm.Console
 import fyi.slot.konkr.Romm.Game
 import fyi.slot.konkr.Romm.GamesPage
+import fyi.slot.konkr.Romm.RemoteFile
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -45,7 +46,7 @@ internal fun Romm.games(context: Context, system: Console, counted: (Int) -> Uni
         val page = authorizedJson(context, "/api/roms?platform_ids=${system.id}&platform_id=${system.id}" +
             "&limit=$PAGE&offset=$offset&order_by=name&order_dir=asc" +
             "&with_char_index=false&with_filter_values=false&with_rom_id_index=false" +
-            "&with_provider_metadata=false") { reader -> readGamesPage(reader, system, read) }
+            "&with_provider_metadata=false&with_files=true") { reader -> readGamesPage(reader, system, read) }
         // An arcade platform: only its Neo Geo sets. A Neo Geo set is
         // named as on the shelf, by the dat's title.
         if (system.platform == Systems.NEOGEO) {
@@ -103,8 +104,7 @@ internal fun Romm.readGame(reader: JsonReader, system: Console): Game? {
     var stem = ""
     var size = -1L
     var crc = ""
-    val fileCrcs = ArrayList<String>()
-    var fileCount = 0
+    val remoteFiles = ArrayList<RemoteFile>()
     val regions = ArrayList<String>()
     var revision = ""
     fun string(): String = when (reader.peek()) {
@@ -131,13 +131,28 @@ internal fun Romm.readGame(reader: JsonReader, system: Console): Game? {
             "files" -> if (reader.peek() == JsonToken.BEGIN_ARRAY) {
                 reader.beginArray()
                 while (reader.hasNext()) {
-                    fileCount++
                     if (reader.peek() != JsonToken.BEGIN_OBJECT) { reader.skipValue(); continue }
+                    var fileId = 0L
+                    var fileName = ""
+                    var category = ""
+                    var fileCrc = ""
+                    var fileSize = -1L
+                    var fileMissing = false
                     reader.beginObject()
                     while (reader.hasNext()) {
-                        if (reader.nextName() == "crc_hash") fileCrcs.add(string()) else reader.skipValue()
+                        when (reader.nextName()) {
+                            "id" -> fileId = string().toLongOrNull() ?: 0L
+                            "file_name" -> fileName = string()
+                            "category" -> category = string()
+                            "crc_hash" -> fileCrc = string()
+                            "file_size_bytes" -> fileSize = string().toLongOrNull() ?: -1L
+                            "missing_from_fs" -> fileMissing =
+                                if (reader.peek() == JsonToken.BOOLEAN) reader.nextBoolean() else { reader.skipValue(); false }
+                            else -> reader.skipValue()
+                        }
                     }
                     reader.endObject()
+                    if (!fileMissing) remoteFiles += RemoteFile(fileId, fileName, category, fileCrc, fileSize)
                 }
                 reader.endArray()
             } else reader.skipValue()
@@ -146,13 +161,47 @@ internal fun Romm.readGame(reader: JsonReader, system: Console): Game? {
     }
     reader.endObject()
     if (missing) return null
-    if (file.isBlank() || file == "null" || file.contains('/')) return null
-    val title = stem.takeIf { it.isNotBlank() && it != "null" } ?: file.substringBeforeLast('.')
-    val crcHash = crc.takeIf { it.length == 8 }
-        ?: fileCrcs.singleOrNull()?.takeIf { fileCount == 1 && it.length == 8 }
-    return Game(id, system.platform, system.slug, file, title.trim(), size,
+    val picked = if (remoteFiles.isNotEmpty()) pickRomFile(system.platform, remoteFiles) else null
+    val chosen = when {
+        picked != null -> picked.name
+        remoteFiles.isEmpty() && supportedRomFile(system.platform, file) -> file
+        else -> return null
+    }
+    val title = stem.takeIf { it.isNotBlank() && it != "null" }
+        ?: chosen.substringBeforeLast('.').takeIf { it.isNotEmpty() } ?: chosen
+    val crcHash = picked?.crc?.takeIf { it.length == 8 }
+        ?: crc.takeIf { it.length == 8 }
+        ?: remoteFiles.singleOrNull()?.crc?.takeIf { remoteFiles.size == 1 && it.length == 8 }
+    return Game(id, system.platform, system.slug, chosen, title.trim(),
+        picked?.size?.takeIf { it > 0 } ?: size,
         crcHash?.uppercase(Locale.ROOT).orEmpty(), regions.joinToString(", "),
-        revision.takeIf { it != "null" }.orEmpty().trim())
+        revision.takeIf { it != "null" }.orEmpty().trim(), picked?.id ?: 0L)
+}
+
+/** Whether a file name is a cartridge slot. plays for this system. */
+internal fun Romm.supportedRomFile(platform: String, name: String): Boolean {
+    if (name.isBlank() || name.contains('/')) return false
+    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    if (extension.isEmpty() || !Systems.acceptsName(name)) return false
+    if (extension == "zip") return true
+    return Systems.row(platform)?.extensions?.contains(extension) == true
+}
+
+/** The file to download for a RomM game, skipping manuals, walkthroughs and
+ *  other sidecars. A guide with a cartridge-looking extension (`.md` on the
+ *  Mega Drive) gives way to another cartridge, else is one. */
+internal fun Romm.pickRomFile(platform: String, files: List<RemoteFile>): RemoteFile? {
+    val sidecars = setOf("manual", "walkthrough", "screenshot", "soundtrack", "cheat", "patch")
+    val candidates = files.filter {
+        it.name.isNotBlank() && !it.name.contains('/') &&
+            it.category.lowercase(Locale.ROOT) !in sidecars &&
+            supportedRomFile(platform, it.name)
+    }
+    if (candidates.isEmpty()) return null
+    val nonGuides = candidates.filter {
+        it.name.substringAfterLast('.', "").lowercase(Locale.ROOT) !in setOf("txt", "md", "html", "htm")
+    }
+    return (nonGuides.ifEmpty { candidates }).maxByOrNull { it.size }
 }
 
 internal fun Romm.libraryFile(context: Context) = File(context.cacheDir, "romm-library.json")
@@ -162,7 +211,7 @@ internal fun Romm.storeLibrary(context: Context, games: List<Game>, favorites: S
     val account = account(context) ?: return
     val list = JSONArray()
     for (g in games) list.put(JSONArray().put(g.id).put(g.platform).put(g.slug).put(g.file)
-        .put(g.title).put(g.size).put(g.crc).put(g.regions).put(g.revision))
+        .put(g.title).put(g.size).put(g.crc).put(g.regions).put(g.revision).put(g.fileId))
     val json = JSONObject().put("server", account.server).put("user", account.user)
         .put("games", list)
     if (favorites != null) json.put("favorites", JSONArray(favorites.toList()))
@@ -186,10 +235,11 @@ internal fun Romm.cachedLibrary(context: Context): Pair<List<Game>, Set<Long>?>?
         if (json.optString("server") != account.server || json.optString("user") != account.user) null
         else {
             val list = json.getJSONArray("games")
-            val games = (0 until list.length()).map { i ->
+            val games = (0 until list.length()).mapNotNull { i ->
                 val g = list.getJSONArray(i)
-                Game(g.getLong(0), g.getString(1), g.getString(2), g.getString(3), g.getString(4),
-                    g.getLong(5), g.getString(6), g.optString(7), g.optString(8))
+                val game = Game(g.getLong(0), g.getString(1), g.getString(2), g.getString(3), g.getString(4),
+                    g.getLong(5), g.getString(6), g.optString(7), g.optString(8), g.optLong(9, 0L))
+                game.takeIf { it.fileId > 0 || supportedRomFile(it.platform, it.file) }
             }
             val favorites = json.optJSONArray("favorites")?.let { a ->
                 (0 until a.length()).mapTo(HashSet()) { a.getLong(it) }
