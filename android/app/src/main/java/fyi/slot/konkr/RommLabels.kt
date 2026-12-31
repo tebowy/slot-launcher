@@ -6,7 +6,6 @@ import fyi.slot.konkr.Romm.Game
 import fyi.slot.konkr.Romm.Header
 import fyi.slot.konkr.Romm.SignedOut
 import java.io.File
-import java.net.URLEncoder
 import java.util.Locale
 
 /* The server's games' labels and Game Boy headers, fetched once and kept in the cache. */
@@ -124,7 +123,7 @@ internal fun Romm.fetchHeader(context: Context, game: Game): Header? {
     if (!wantsHeader(game)) return null
     cachedHeader(context, game)?.let { return it }
     val account = account(context) ?: throw SignedOut()
-    val path = "/api/roms/${game.id}/content/" + URLEncoder.encode(game.file, "UTF-8").replace("+", "%20")
+    val path = contentPath(game)
     val zipped = game.file.substringAfterLast('.', "").lowercase(Locale.ROOT) == "zip"
     val wanted = if (zipped) ZIP_BYTES else HEADER_BYTES
     fun read(auth: String): Pair<Int, ByteArray> {
