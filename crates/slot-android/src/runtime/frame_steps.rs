@@ -475,8 +475,14 @@ impl Engine {
 
     /// The clock, battery and task pill over the shelf. Returns the flags
     /// Android's own indicators read (SHELF_INDICATOR_FLAGS).
-    pub(super) fn draw_shelf_chrome(&mut self, commands: &mut Vec<Draw>, chrome: bool, lid: bool) -> i32 {
+    pub(super) fn draw_shelf_chrome(&mut self, commands: &mut Vec<Draw>, idle: bool, lid: bool) -> i32 {
+        let pixel_bar = self.pixel_bar_on();
+        let chrome = idle && self.settings.info_bar_mode() == InfoBar::Status;
         let mut indicator_flags = 0;
+        if pixel_bar && idle {
+            // The Pixel Bar draws the icons: Android reports them and shows none.
+            indicator_flags |= self.pixel_flags();
+        }
         if chrome {
             indicator_flags |= 1; // show upper indicators
             // Icons OFF (#154): Android draws none of them.
@@ -536,6 +542,12 @@ impl Engine {
                 indicator_flags |= (clock_w.round().clamp(0.0, 255.0) as i32) << 10;
                 indicator_flags |= (battery_w.round().clamp(0.0, 255.0) as i32) << 18;
             }
+        }
+        // The Pixel Bar drawn with the shelf is under the Last Played and Random Cart
+        // covers: it goes over them, at its own size.
+        if lid && pixel_bar && idle && matches!(self.settings.rotate_shelf_cover, 1 | 2) {
+            let bottom = self.settings.pixel_bottom;
+            self.pixel_bar_draws(bottom, commands);
         }
         indicator_flags
     }

@@ -235,6 +235,39 @@ fn cart_shadow_is_always_soft_whatever_an_old_file_chose() {
 }
 
 #[test]
+fn the_info_bar_keys_cycle_and_toggle() {
+    let mut s = Settings::default();
+    let seen: Vec<InfoBar> = (0..4).map(|_| { assert!(s.change(INFO_BAR_KEY, true)); s.info_bar_mode() }).collect();
+    assert_eq!(seen, [InfoBar::Pixel, InfoBar::Off, InfoBar::Status, InfoBar::Pixel]);
+    assert!(s.change(INFO_BAR_KEY, false) && s.info_bar_mode() == InfoBar::Status);
+    assert!(s.change(INFO_BAR_KEY, false) && s.info_bar_mode() == InfoBar::Off, "left wraps to OFF");
+    for key in [PIXEL_CLOCK_KEY, PIXEL_POSITION_KEY] {
+        let before = s.clone();
+        assert!(s.change(key, true) && s != before, "{key} toggles");
+        assert!(s.change(key, true) && s == before, "{key} toggles back");
+    }
+}
+
+#[test]
+fn info_bar_defaults_to_the_status_bar_and_old_files_keep_working() {
+    let s = Settings::default();
+    assert_eq!(s.info_bar_mode(), InfoBar::Status);
+    assert!(s.pixel_clock && !s.pixel_bottom);
+    let old: Settings = serde_json::from_str(r#"{"show_titles":true}"#).unwrap();
+    assert_eq!(old.info_bar_mode(), InfoBar::Status);
+    assert!(old.pixel_clock, "the clock is on unless turned off");
+    let set: Settings = serde_json::from_str(r#"{"info_bar":1,"pixel_clock":false,"pixel_bottom":true,"pixel_high":true}"#).unwrap();
+    assert_eq!(set.info_bar_mode(), InfoBar::Pixel);
+    assert!(!set.pixel_clock && set.pixel_bottom, "an old pixel_high key is ignored");
+    let off: Settings = serde_json::from_str(r#"{"info_bar":2}"#).unwrap();
+    assert_eq!(off.info_bar_mode(), InfoBar::Off);
+    let odd: Settings = serde_json::from_str(r#"{"info_bar":9}"#).unwrap();
+    assert_eq!(odd.info_bar_mode(), InfoBar::Status);
+    let copy: Settings = serde_json::from_slice(&serde_json::to_vec(&set).unwrap()).unwrap();
+    assert_eq!((copy.info_bar, copy.pixel_clock, copy.pixel_bottom), (1, false, true));
+}
+
+#[test]
 fn general_recents_and_titles_are_opt_in_and_persist_without_losing_settings() {
     let previous=r#"{"ff_speed":4,"wallpaper":"none","run_ahead_frames":1}"#;
     let mut s:Settings=serde_json::from_str(previous).unwrap();

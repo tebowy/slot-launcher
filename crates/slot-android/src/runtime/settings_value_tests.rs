@@ -255,7 +255,9 @@ fn menu_keys() -> Vec<(String, usize, Platform)> {
         for key in GAMEPLAY_KEYS {
             keys.push(("Gameplay".into(), key, platform));
         }
-        for key in INTERFACE_KEYS.into_iter().chain(EMULATION_KEYS).chain(16..=20)
+        for key in INTERFACE_KEYS.into_iter()
+            .chain([INFO_BAR_KEY, PIXEL_CLOCK_KEY, PIXEL_POSITION_KEY])
+            .chain(EMULATION_KEYS).chain(16..=20)
             // 85 is Android's "Lock the screen" right, not a setting.
             .chain(ROTATE_KEYS.into_iter().filter(|&key| key != 85)) {
             keys.push(("Interface/Emulation/General".into(), key, platform));

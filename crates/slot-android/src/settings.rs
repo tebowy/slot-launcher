@@ -11,6 +11,11 @@ const CART_SHADOW_STRENGTH: [f32; CART_SHADOW_LEVELS as usize] = [0.0, 0.5, 0.75
 /// Full volume (#157), for a settings file from before the Volume hotkeys.
 fn full_volume() -> u8 { 100 }
 
+/// Interface > Status Bar: which bar tops the shelf (Classic, Pixel or OFF).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum InfoBar { Status, Pixel, Off }
+fn default_true() -> bool { true }
+
 /// SOFT, for a settings file that has no Cart Shadow yet.
 fn default_cart_shadow() -> u8 { 1 }
 
@@ -243,6 +248,16 @@ pub struct Settings {
     /// settings file's old choice is read past.
     #[serde(skip, default = "default_cart_shadow")]
     pub cart_shadow: u8,
+    /// Interface > Status Bar: 0 Classic (the default), 1 Pixel, 2 OFF.
+    #[serde(default)]
+    pub info_bar: u8,
+    /// Pixel Bar > Clock: the time on or off (on by default).
+    #[serde(default = "default_true")]
+    pub pixel_clock: bool,
+    /// Pixel Bar > Position: the top of the screen (default) or the bottom,
+    /// under the slot.
+    #[serde(default)]
+    pub pixel_bottom: bool,
     /// Touch on the shelf (runtime/touch.rs): on by default (Siham 2026-11-17).
     pub touchscreen: bool,
     /// Pokemon mini's LCD Filter, PokeMini's own: Dot Matrix, Scanlines,
@@ -602,7 +617,7 @@ impl Default for Settings {
             wallpaper_look: WallpaperLook::default(),
             wallpaper_shelf_looks: Default::default(),
             wallpaper_tint: WallpaperTint::Off, appearance: Appearance::DARK,
-            show_recents: false, show_titles: false, volume: 100, shelves_grid: false, shelves_off: false, test_shelf: false, cart_shadow: 1, touchscreen: true, home_bezel_three_two: false,
+            show_recents: false, show_titles: false, volume: 100, shelves_grid: false, shelves_off: false, test_shelf: false, cart_shadow: 1, info_bar: 0, pixel_clock: true, pixel_bottom: false, touchscreen: true, home_bezel_three_two: false,
             pokemini_lcd_filter: 0,
             no_sprite_limit_sms: false, no_sprite_limit_gg: false, ngp_language: 0,
             no_sprite_limit_nes: false, no_sprite_limit_snes: false, no_sprite_limit_md: false,
@@ -651,6 +666,10 @@ impl Settings {
         if sound != FfSound::Off { self.ff_steady = sound == FfSound::Steady; }
     }
 
+    /// Which bar tops the shelf; an out-of-range value is the Status Bar.
+    pub fn info_bar_mode(&self) -> InfoBar {
+        match self.info_bar { 1 => InfoBar::Pixel, 2 => InfoBar::Off, _ => InfoBar::Status }
+    }
     /// How strong the cart shadow is: 0.0 for OFF up to 1.0 for STRONG.
     pub fn cart_shadow_strength(&self) -> f32 {
         CART_SHADOW_STRENGTH[usize::from(self.cart_shadow.min(CART_SHADOW_LEVELS - 1))]
@@ -1676,6 +1695,9 @@ impl Settings {
                 (self.show_integrations, self.apps_running_only) =
                     APPS[if right { (at + 1) % 3 } else { (at + 2) % 3 }];
             }
+            INFO_BAR_KEY => self.info_bar = cycle_u8(self.info_bar.min(2), 2, right),
+            PIXEL_CLOCK_KEY => self.pixel_clock = !self.pixel_clock,
+            PIXEL_POSITION_KEY => self.pixel_bottom = !self.pixel_bottom,
             // TOP > BOTTOM > OFF, the other way on Left (#154).
             32 => {
                 let at = if self.clock_hidden { 2 } else if self.clock_on_top { 0 } else { 1 };
@@ -1778,6 +1800,10 @@ pub const NEOGEO_BIOS_KEY: usize = 162;
 /// The Neo Geo's Region and the PC Engine's Pad (3.2.0).
 pub const NEOGEO_REGION_KEY: usize = 163;
 pub const PCE_PAD_KEY: usize = 164;
+/// Interface > Status Bar (CLASSIC, PIXEL, OFF) and the Pixel page.
+pub const INFO_BAR_KEY: usize = 219;
+pub const PIXEL_CLOCK_KEY: usize = 220;
+pub const PIXEL_POSITION_KEY: usize = 221;
 /// Settings > Systems > Android (3.5.0): Auto Detection, Show All Apps,
 /// On Eject, then two rows that open Android's own settings: the MODE
 /// button's service and the Home screen (no value of slot.'s).

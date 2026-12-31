@@ -271,7 +271,7 @@ impl Engine {
             commands.push(Draw::Game);
             commands.push(Draw::Rect { x: 0.0, y: 0.0, w: out_w() as f32, h: OUT_H as f32,
                 colour: [0.0, 0.0, 0.0, 0.62 * t] });
-            self.push_lid_status(false, t, &mut commands);
+            self.push_lid_status_bar(false, t, &mut commands);
         } else {
             let screen = (1.0 - t * 2.0).clamp(0.0, 1.0);
             let cover = ((t - 0.5) * 2.0).clamp(0.0, 1.0);
@@ -307,7 +307,12 @@ impl Engine {
             // Drawn whole, then faded from the switched-off screen's black:
             // fading each layer let the cart show through the slot's front,
             // label and all (Siham 2026-11-14).
-            commands.extend(scene.into_iter().map(|d| lid_place(d, cx, cy, k, 0.0, 1.0)));
+            // Full Cart with the Pixel Bar at the bottom: the cart and what is under
+            // it move up, so the bar does not cover them.
+            let up = if mode != 0 && self.settings.info_bar_mode() == InfoBar::Pixel && self.settings.pixel_bottom {
+                slot_ui::pixel_bar::BAR_H
+            } else { 0.0 };
+            commands.extend(scene.into_iter().map(|d| lifted_by(lid_place(d, cx, cy, k, 0.0, 1.0), up)));
             if cover < 1.0 {
                 commands.push(Draw::Rect { x: 0.0, y: 0.0, w: out_w() as f32, h: OUT_H as f32,
                     colour: [0.0, 0.0, 0.0, 1.0 - cover] });
@@ -322,7 +327,7 @@ impl Engine {
                 // system and time on one line.
                 self.push_game_info(cx, OUT_H as f32 - MOUTH_H - 132.0, None, cover, &mut commands);
             } else {
-                self.push_lid_status(false, cover, &mut commands);
+                self.push_lid_status_bar(false, cover, &mut commands);
                 // Full Cart: NOW PLAYING over the cart, the title, system
                 // and time under it, like a music player's (Siham 2026-11-15).
                 let cart = self.shelves.get(self.active).and_then(|shelf| shelf.selected_centred_box(
@@ -330,7 +335,7 @@ impl Engine {
                 if let Some((_, y, _, h)) = cart {
                     // As lid_place puts it: k times as far from the middle.
                     let (top, bottom) = (cy + (y - cy) * k, cy + (y + h - cy) * k);
-                    self.push_game_info(cx, top - 36.0, Some(bottom + 14.0), cover, &mut commands);
+                    self.push_game_info(cx, top - 36.0 - up, Some(bottom + 14.0 - up), cover, &mut commands);
                 }
             }
         }
