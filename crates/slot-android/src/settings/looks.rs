@@ -210,6 +210,9 @@ pub enum Blending {
     MixSmart,
     /// Mix plus the fading trail of an LCD.
     Ghosting,
+    /// The core's own LCD filter, where it has one (Genesis Plus GX's Game
+    /// Gear filter, Handy's Lynx ghosting).
+    InCore,
 }
 
 /// The upscaler of GBA Video carts, drawn before their shader: Bilinear,
@@ -271,29 +274,44 @@ impl LcdEffect {
 }
 
 impl Blending {
+    const ALL: [Blending; 5] = [Blending::Off, Blending::Mix, Blending::MixSmart,
+        Blending::Ghosting, Blending::InCore];
+
     pub fn step(self, right: bool) -> Blending {
-        const ALL: [Blending; 4] = [Blending::Off, Blending::Mix, Blending::MixSmart,
-            Blending::Ghosting];
-        let at = ALL.iter().position(|b| *b == self).unwrap_or(0);
-        ALL[if right { (at + 1) % 4 } else { (at + 3) % 4 }]
+        let at = Self::ALL.iter().position(|b| *b == self).unwrap_or(0);
+        let n = Self::ALL.len();
+        Self::ALL[if right { (at + 1) % n } else { (at + n - 1) % n }]
     }
 
-    /// Smart blending is mGBA's; the Game Boy systems have it, the others
-    /// have no core with a per-pixel mix.
+    /// Smart blending is offered where a per-pixel flicker test is
+    /// available: the Game Boy systems (mGBA's Smart, Gambatte's Mix) and
+    /// slot.'s own for the Game Gear, WonderSwan and Lynx.
     pub fn smart_offered(platform: slot_store::Platform) -> bool {
         matches!(platform, slot_store::Platform::Gba | slot_store::Platform::Gbc
-            | slot_store::Platform::Gb)
+            | slot_store::Platform::Gb | slot_store::Platform::Gg
+            | slot_store::Platform::Ws | slot_store::Platform::Lynx)
     }
 
-    /// A step through the modes this system's cores offer: Smart is
-    /// skipped where mGBA can run.
-    pub fn step_on(self, platform: slot_store::Platform, right: bool) -> Blending {
-        if Self::smart_offered(platform) || !matches!(self, Blending::Off | Blending::Mix | Blending::Ghosting) {
-            return self.step(right);
+    /// The core's own LCD filter: Genesis Plus GX on the Game Gear and
+    /// Handy on the Lynx.
+    pub fn in_core_offered(platform: slot_store::Platform) -> bool {
+        matches!(platform, slot_store::Platform::Gg | slot_store::Platform::Lynx)
+    }
+
+    fn offered(self, platform: slot_store::Platform) -> bool {
+        match self {
+            Blending::MixSmart => Self::smart_offered(platform),
+            Blending::InCore => Self::in_core_offered(platform),
+            _ => true,
         }
-        let mut next = self.step(right);
-        if next == Blending::MixSmart { next = next.step(right); }
-        next
+    }
+
+    /// A step through the modes this system's cores offer.
+    pub fn step_on(mut self, platform: slot_store::Platform, right: bool) -> Blending {
+        loop {
+            self = self.step(right);
+            if self.offered(platform) { return self; }
+        }
     }
 }
 

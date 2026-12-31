@@ -1176,26 +1176,56 @@ fn pokedaisy_games_start_from_sihams_values() {
 }
 
 #[test]
-fn smart_frame_blending_is_offered_on_the_game_boy_systems_only() {
+fn frame_blending_modes_follow_each_systems_options() {
     use slot_store::Platform::*;
-    for platform in [Gba, Gbc, Gb] {
+    for (platform, turns) in [
+        (Gba, vec![Blending::Mix, Blending::MixSmart, Blending::Ghosting, Blending::Off]),
+        (Gbc, vec![Blending::Mix, Blending::MixSmart, Blending::Ghosting, Blending::Off]),
+        (Gb, vec![Blending::Mix, Blending::MixSmart, Blending::Ghosting, Blending::Off]),
+        (Gg, vec![Blending::Mix, Blending::MixSmart, Blending::Ghosting, Blending::InCore, Blending::Off]),
+        (Ws, vec![Blending::MixSmart, Blending::Ghosting, Blending::Off, Blending::Mix]),
+        (Lynx, vec![Blending::Mix, Blending::MixSmart, Blending::Ghosting, Blending::InCore, Blending::Off]),
+        (Nes, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (Snes, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (Md, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (Sms, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (Ngp, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (Pokemini, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (Pico8, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (NeoGeo, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+        (Pce, vec![Blending::Mix, Blending::Ghosting, Blending::Off]),
+    ] {
         let mut s = Settings::default();
         let key = Settings::blending_key(platform);
-        assert_eq!(s.blending_for(platform), Blending::Off);
-        assert!(s.change(key, true) && s.blending_for(platform) == Blending::Mix);
-        assert!(s.change(key, true) && s.blending_for(platform) == Blending::MixSmart);
+        let start = s.blending_for(platform);
+        let mut seen = Vec::new();
+        for _ in 0..turns.len() {
+            assert!(s.change(key, true));
+            seen.push(s.blending_for(platform));
+        }
+        assert_eq!(seen, turns, "{platform:?}");
+        assert_eq!(s.blending_for(platform), start, "{platform:?}: the modes cycle");
+    }
+    for platform in [Gba, Gbc, Gb, Gg, Ws, Lynx] {
+        let mut s = Settings::default();
+        *s.blending_mut(platform) = Blending::MixSmart;
         assert_eq!(serde_json::to_string(&s.blending_for(platform)).unwrap(), "\"MixSmart\"");
         let restored: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(restored.blending_for(platform), Blending::MixSmart);
-        assert!(s.change(key, true) && s.blending_for(platform) == Blending::Ghosting);
-        assert!(s.change(key, true) && s.blending_for(platform) == Blending::Off);
     }
-    for platform in [Nes, Snes, Md, Sms, Gg, Ngp, Ws, Lynx, Pokemini, Pico8, NeoGeo, Pce] {
+    for platform in [Gg, Lynx] {
+        let mut s = Settings::default();
+        *s.blending_mut(platform) = Blending::InCore;
+        assert_eq!(serde_json::to_string(&s.blending_for(platform)).unwrap(), "\"InCore\"");
+        let restored: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(restored.blending_for(platform), Blending::InCore);
+    }
+    for platform in [Gba, Gbc, Gb, Ws, Nes, Snes, Md, Sms, Ngp, Pokemini, Pico8, NeoGeo, Pce] {
         let mut s = Settings::default();
         let key = Settings::blending_key(platform);
-        for _ in 0..4 {
+        for _ in 0..6 {
             assert!(s.change(key, true));
-            assert_ne!(s.blending_for(platform), Blending::MixSmart, "{platform:?}");
+            assert_ne!(s.blending_for(platform), Blending::InCore, "{platform:?}");
         }
     }
 }
