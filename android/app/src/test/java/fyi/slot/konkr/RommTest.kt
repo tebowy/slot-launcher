@@ -187,6 +187,42 @@ class RommTest {
         assertFalse(Romm.sameName("Pokemon Ruby (USA)", "Pokemon Emerald (USA)"))
     }
 
+    @Test
+    fun aGameWithAGuideDownloadsTheCartridgeNotTheGuide() {
+        val files = listOf(
+            Romm.RemoteFile(10, "Game (USA).gba", "game", "12345678", 4_000_000),
+            Romm.RemoteFile(11, "walkthrough.txt", "walkthrough", "aaaaaaaa", 50_000),
+            Romm.RemoteFile(12, "README.md", "", "bbbbbbbb", 2_000),
+            Romm.RemoteFile(13, "manual.html", "manual", "cccccccc", 8_000),
+        )
+        val picked = Romm.pickRomFile(Systems.GBA, files)!!
+        assertEquals(10L, picked.id)
+        assertEquals("Game (USA).gba", picked.name)
+        val game = Romm.Game(5, Systems.GBA, "gba", picked.name, "Game (USA)",
+            picked.size, picked.crc, fileId = picked.id)
+        assertEquals("/api/roms/5/content/Game%20%28USA%29.gba?file_ids=10", Romm.contentPath(game))
+    }
+
+    @Test
+    fun guideOnlyEntriesAreSkipped() {
+        val guides = listOf(
+            Romm.RemoteFile(1, "Guide.txt", "walkthrough"),
+            Romm.RemoteFile(2, "Guide.md", "walkthrough"),
+            Romm.RemoteFile(3, "Guide.html", ""),
+        )
+        assertNull(Romm.pickRomFile(Systems.GBA, guides))
+        assertFalse(Romm.supportedRomFile(Systems.GBA, "Guide.txt"))
+        assertFalse(Romm.supportedRomFile(Systems.GBA, "Guide.html"))
+    }
+
+    @Test
+    fun aMegaDriveCartridgeNamedMdIsStillAGame() {
+        val onlyCart = listOf(Romm.RemoteFile(1, "Sonic (USA).md", "", "12345678", 1_000_000))
+        assertEquals("Sonic (USA).md", Romm.pickRomFile(Systems.MD, onlyCart)?.name)
+        val cartAndGuide = onlyCart + Romm.RemoteFile(2, "Guide.md", "walkthrough", "", 10_000)
+        assertEquals("Sonic (USA).md", Romm.pickRomFile(Systems.MD, cartAndGuide)?.name)
+    }
+
     private fun gba(core: String, shared: Boolean): RetroArchStorage.Target {
         val f = java.io.File("x")
         return RetroArchStorage.Target("content://roms/gba/Emerald.gba", "Emerald", core, f, f, f, f, f, f,

@@ -61,7 +61,8 @@ internal object Romm {
 
     class Game(val id: Long, val platform: String, val slug: String, val file: String,
                val title: String, val size: Long, val crc: String,
-               val regions: String = "", val revision: String = "", val fileId: Long = 0L)
+               val regions: String = "", val revision: String = "", val fileId: Long = 0L,
+               val raId: Long = 0L)
 
     /** One file of a RomM game, as its `files` list describes it. */
     data class RemoteFile(val id: Long, val name: String, val category: String = "",

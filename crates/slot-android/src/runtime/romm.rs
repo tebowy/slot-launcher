@@ -72,6 +72,9 @@ pub(crate) struct RommEntry {
     /// In the RomM account's favourites.
     #[serde(default)]
     pub favorite: bool,
+    /// RomM matched the game in RetroAchievements (its `ra_id`).
+    #[serde(default)]
+    pub retroachievements: bool,
 }
 
 /// SELECT's filters (Siham 2026-11-10), kept by Android between visits.
@@ -918,6 +921,7 @@ fn info_lines(title: &str, entry: &RommEntry, on_shelf: bool, room: u32,
         else if !entry.region.is_empty() { entry.region.clone() } else { "Not given".into() };
     let version = version_of(&entry.title, &entry.version);
     for (head, value) in [("SIZE", size_text(entry.size)), ("REGION", region), ("VERSION", version),
+                          ("RETROACHIEVEMENTS", if entry.retroachievements { "Supported".into() } else { "Not supported".into() }),
                           ("ON YOUR SHELF", if on_shelf { "Yes".into() } else { "No".into() })] {
         lines.push((head.into(), false));
         lines.push((value, true));
@@ -1133,7 +1137,7 @@ mod tests {
             id, platform: platform.into(), title: title.into(), label: String::new(),
             code: String::new(), gb_title: String::new(), gb_code: String::new(),
             gb_japan: false, gb_cgb_flag: None, file: String::new(), size: -1, region: String::new(),
-            version: String::new(), favorite: false,
+            version: String::new(), favorite: false, retroachievements: false,
         }
     }
 
@@ -1262,10 +1266,12 @@ mod tests {
         let mut e = entry(1, "GBA", "Golden Sun (USA, Europe) (Rev 1)");
         e.file = "Golden Sun (USA, Europe) (Rev 1).zip".into();
         e.size = 4_404_019;
+        e.retroachievements = true;
         let lines = info_lines("GOLDEN SUN", &e, true, 10_000, |t| t.len() as u32);
         let texts: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
         assert_eq!(texts, ["GOLDEN SUN", "FILE NAME", "Golden Sun (USA, Europe) (Rev 1).zip", "SIZE", "4.2 MB",
-                           "REGION", "USA, Europe", "VERSION", "Rev 1", "ON YOUR SHELF", "Yes"]);
+                           "REGION", "USA, Europe", "VERSION", "Rev 1", "RETROACHIEVEMENTS", "Supported",
+                           "ON YOUR SHELF", "Yes"]);
         assert_eq!(version_of("Tetris (World)", ""), "First release");
         assert_eq!(version_of("Wario (USA) (v1.1)", ""), "v1.1");
         assert_eq!(size_text(524_288), "512 KB");
