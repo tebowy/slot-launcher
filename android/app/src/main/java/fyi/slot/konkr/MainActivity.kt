@@ -481,11 +481,9 @@ open class MainActivity : Activity() {
     internal val slotUpdater: SlotUpdater by lazy {
         SlotUpdater(this) { status, version ->
             if (!isDestroyed) {
-                val automatic = getSharedPreferences("slot-updater-v1", MODE_PRIVATE)
-                    .getBoolean("enabled", true)
                 nativeUpdateStatus(status,
                     packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
-                    version, automatic)
+                    version, false)
             }
         }.apply {
             onProgress = { percent -> if (!isDestroyed) nativeUpdateProgress(percent) }

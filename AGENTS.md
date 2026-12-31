@@ -41,13 +41,24 @@ Changing any of these would make a different app, or lose players' data:
 
 ## Building on this Mac
 
-The repo is shared into OrbStack's Linux VMs at the same absolute path.
+The repo is shared into OrbStack's Linux VM at the same absolute path.
 
-- Desktop Rust tests run natively on macOS with `task test`, except the `runtime-tests` suite: `TestEgl` and those tests are gated to Linux, so they do not compile on Darwin. `cargo` on PATH is Homebrew's 1.100; the pinned 1.96 toolchain is in `~/.rustup/toolchains/1.96-aarch64-apple-darwin/bin`.
-- Runtime tests run in the OrbStack arm64 VM `ubuntu` (or any Linux VM with Mesa EGL and `libegl-dev`):
-  `orb run -m ubuntu bash -c '. ~/slot-env.sh; cd /Users/anon/src/agents/retroid/clones/slot-for-android && cargo test --locked -p slot-android --features runtime-tests --lib'`
-  (`~/slot-env.sh` sets Rust, `CARGO_TARGET_DIR=~/slot-target` and `LIBGL_ALWAYS_SOFTWARE=1`; the suite takes about 4 minutes.)
-- Cores and the APK build in the OrbStack x86_64 VM `ubuntu-amd64`, not the arm64 one: Android NDK 27.2.12479018 ships only `toolchains/llvm/prebuilt/linux-x86_64`, so `ndk-build` fails on an arm64 host with "Unknown host CPU architecture: aarch64".
-- Both VMs need: Rust 1.96 with the `aarch64-linux-android` target and `cargo-ndk`; JDK 17; Android SDK at `~/android-sdk` with `platforms;android-35`, `build-tools;35.0.0`, `ndk;27.2.12479018` and `platform-tools` (the amd64 VM also has Gradle 8.7 at `~/gradle-8.7` and `~/slot-env.sh`). The arm64 VM additionally has `libegl-dev` for `runtime-tests`.
-- All cores, in the amd64 VM: `~/build-cores.sh` (pinned upstream sources are cloned under `.build/` and the `.so` files land in `android/app/src/main/jniLibs/arm64-v8a`; log `~/cores.log`). The same lists are in `.github/workflows/production.yml`.
-- Debug APK, in the amd64 VM: `orb run -m ubuntu-amd64 bash -c '. ~/slot-env.sh; cd /Users/anon/src/agents/retroid/clones/slot-for-android && bash scripts/build-android.sh'` (log `~/apk.log`). Output: `android/app/build/outputs/apk/debug/app-debug.apk` (about 92 MB, with `libslot_android.so` and all 23 libretro cores).
+- Desktop Rust tests run natively on macOS with `task test`, except the `runtime-tests` suite: `TestEgl` and those tests are gated to Linux, so they do not compile on Darwin. `cargo` on PATH is Homebrew's; the pinned 1.96 toolchain is in `~/.rustup/toolchains/1.96-aarch64-apple-darwin/bin`.
+- Runtime tests run in the OrbStack arm64 VM `ubuntu` (Rust 1.96 and `libegl-dev` are installed there):
+  `orb run -m ubuntu bash -c 'cd /Users/anon/src/agents/retroid/clones/slot-for-android && cargo test --locked -p slot-android --features runtime-tests --lib'`
+  (set `LIBGL_ALWAYS_SOFTWARE=1` if Mesa has no display; the suite takes about 4 minutes.)
+- The debug APK builds natively on the Mac, with no Linux VM. The NDK's `darwin-x86_64` prebuilt toolchain runs under Rosetta. Set the toolchain, SDK and JDK first, then run the build script:
+
+  ```sh
+  export PATH="$HOME/.rustup/toolchains/1.96-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$PATH"
+  export ANDROID_HOME="$HOME/Library/Android/sdk"
+  export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+  export JAVA_HOME="/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home"
+  bash scripts/build-android.sh
+  ```
+
+  - JDK 17 is required: the default JDK 27 breaks the Android Gradle Plugin's `JdkImageTransform`.
+  - Gradle is Homebrew's `gradle` (9.9.4, which works). The SDK needs `platforms;android-35`, `build-tools;35.0.0`, `ndk;27.2.12479018` and `platform-tools`; `cargo-ndk` is in `~/.cargo/bin`, and the Rust target is `aarch64-linux-android`.
+  - The script skips cores that are already in `android/app/src/main/jniLibs/arm64-v8a`. A core rebuild uses the same NDK, but some core scripts hardcode the `linux-x86_64` toolchain path (for example `scripts/build-gpsp-android.sh`) and need that changed to `darwin-x86_64` first.
+  - Output: `android/app/build/outputs/apk/debug/app-debug.apk` (about 92 MB, `libslot_android.so` and all 23 libretro cores).
+- The debug APK is the `.diag` package (`fyi.slot.konkr.diag`) and is signed with the Mac's `~/.android/debug.keystore`. Keep that file backed up: losing it means `adb install -r` fails with a signature mismatch on a device that has the previous build.

@@ -514,7 +514,7 @@ impl Engine {
             screen_key_hints,
             about_texture,
             update_status: 0,
-            update_auto: true,
+            update_auto: false,
             update_installed_face: None,
             update_version_face: None,
             menu_seen: 0,
