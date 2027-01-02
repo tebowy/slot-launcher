@@ -29,7 +29,12 @@ internal fun Romm.consoles(context: Context): List<Console> {
         val fbneo = isFbNeo(slug) || isFbNeo(fsSlug)
         val platform = known ?: Systems.ARCADE.takeIf { arcade } ?: return@mapNotNull null
         if (p.optInt("rom_count", 1) == 0) return@mapNotNull null
-        Console(p.optInt("id"), slug.ifBlank { fsSlug }, platform, arcade, fbneo)
+        val library = when {
+            isFbNeo(slug) -> slug
+            isFbNeo(fsSlug) -> fsSlug
+            else -> slug.ifBlank { fsSlug }
+        }
+        Console(p.optInt("id"), library, platform, arcade, fbneo)
     }
 }
 

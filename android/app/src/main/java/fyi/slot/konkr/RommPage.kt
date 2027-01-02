@@ -380,6 +380,7 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
         val json = JSONObject()
             .put("id", game.id)
             .put("platform", game.platform)
+            .put("slug", game.slug)
             .put("title", game.title)
             .put("label", Romm.labelFile(activity, game).path)
             .put("file", game.file)

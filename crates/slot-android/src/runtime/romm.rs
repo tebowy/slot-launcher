@@ -50,6 +50,9 @@ fn ask(request: String) {
 pub(crate) struct RommEntry {
     pub id: i64,
     pub platform: String,
+    /// The RomM library slug the game came from.
+    #[serde(default)]
+    pub slug: String,
     pub title: String,
     /// Where Android keeps its label (there or not yet).
     pub label: String,
@@ -966,14 +969,16 @@ fn info_room(out_w: u32) -> u32 {
 }
 
 /// The INFO card's lines: the name, then each heading (dim) and its value;
-/// the file's name wrapped by words to `room` face pixels.
+/// the whole platform/file slug wrapped by words to `room` face pixels.
 fn info_lines(title: &str, entry: &RommEntry, on_shelf: bool, room: u32,
               width: impl Fn(&str) -> u32) -> Vec<InfoLine> {
     let line = |text: &str, lit: bool| InfoLine { text: text.into(), lit, note: String::new() };
     let mut lines = vec![line(title, true)];
     let file = if entry.file.is_empty() { entry.title.clone() } else { entry.file.clone() };
-    lines.push(line("FILE NAME", false));
-    lines.extend(wrap(&file, room, width).into_iter().map(|l| line(&l, true)));
+    let library = if entry.slug.is_empty() { &entry.platform } else { &entry.slug };
+    let slug = if library.is_empty() { file } else { format!("{library}/{file}") };
+    lines.push(line("SLUG", false));
+    lines.extend(wrap(&slug, room, width).into_iter().map(|l| line(&l, true)));
     let regions = regions_of(&entry.title);
     let region = if !regions.is_empty() { regions.join(", ") }
         else if !entry.region.is_empty() { entry.region.clone() } else { "Not given".into() };
@@ -1206,7 +1211,7 @@ mod tests {
 
     fn entry(id: i64, platform: &str, title: &str) -> RommEntry {
         RommEntry {
-            id, platform: platform.into(), title: title.into(), label: String::new(),
+            id, platform: platform.into(), slug: String::new(), title: title.into(), label: String::new(),
             code: String::new(), crc: String::new(), gb_title: String::new(), gb_code: String::new(),
             gb_japan: false, gb_cgb_flag: None, gb_mapper: None, file: String::new(), size: -1,
             region: String::new(), version: String::new(), favorite: false, retroachievements: false,
@@ -1371,17 +1376,23 @@ mod tests {
     }
 
     #[test]
-    fn the_info_card_says_name_size_region_version_hash_and_shelf() {
+    fn the_info_card_says_name_library_slug_size_region_version_hash_and_shelf() {
         let mut e = entry(1, "GBA", "Golden Sun (USA, Europe) (Rev 1)");
+        e.slug = "gba".into();
         e.file = "Golden Sun (USA, Europe) (Rev 1).zip".into();
         e.size = 4_404_019;
         e.retroachievements = true;
         e.ra_hash = "0123456789abcdef0123456789abcdef".into();
         let lines = info_lines("GOLDEN SUN", &e, true, 10_000, |t| t.len() as u32);
         let texts: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
-        assert_eq!(texts, ["GOLDEN SUN", "FILE NAME", "Golden Sun (USA, Europe) (Rev 1).zip", "SIZE", "4.2 MB",
+        assert_eq!(texts, ["GOLDEN SUN", "SLUG", "gba/Golden Sun (USA, Europe) (Rev 1).zip", "SIZE", "4.2 MB",
                            "REGION", "USA, Europe", "VERSION", "Rev 1", "RETROACHIEVEMENTS", "Supported",
                            "ON YOUR SHELF", "Yes"]);
+        let mut arcade = entry(2, "ARCADE", "Street Fighter II");
+        arcade.slug = "fbneo".into();
+        arcade.file = "sf2.zip".into();
+        let arcade_lines = info_lines("STREET FIGHTER II", &arcade, false, 10_000, |t| t.len() as u32);
+        assert!(arcade_lines.iter().any(|l| l.text == "fbneo/sf2.zip"));
         assert_eq!(lines.iter().find(|l| l.text == "Supported").unwrap().note, "01234\u{2026}bcdef");
         e.ra_hash = String::new();
         let no_hash = info_lines("GOLDEN SUN", &e, true, 10_000, |t| t.len() as u32);
