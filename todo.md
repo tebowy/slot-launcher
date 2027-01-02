@@ -199,7 +199,7 @@ Idea parked here so it isn't forgotten.
 
 ## 7. Drop the package rename and keep upstream identity on 3.4.0
 
-Stay on the v3.4.0 base for now; do not port to upstream 3.5.0 yet.
+This was the v3.4.0 fork setup; the 3.5.0 port is recorded in section 8.
 
 - Drop `2f037ea7` ("Rename the app package to party.slot") and replay the rest
   of the local commits on the v3.4.0 base with `fyi.slot.konkr` paths and
@@ -216,29 +216,26 @@ Stay on the v3.4.0 base for now; do not port to upstream 3.5.0 yet.
 - [x] Replay remaining local commits on the v3.4.0 base
 - [x] Verify identity, tests and Android build
 
-## 8. Port to upstream 3.5.0 later
+## 8. Port to upstream 3.5.0
 
-Upstream 3.5.0 is a long-lived WIP branch (`work/3.5.0-ff-music`, 557 commits
-ahead of `main` as of 2026-12-31, beta `3.5.0-arcade14` / versionCode 913, still
-moving daily). Port the local commits onto it once it settles, keeping upstream
-identity.
+Done on branch `local-3.5.0`, based on tag `v3.5.0`, keeping upstream identity
+(`fyi.slot.konkr`, JNI names and release label).
 
 - Upstream 3.5.0 uses `android:label="${appLabel}"` with `slot.` / `slot. beta`
-  in `build.gradle.kts`; set `appLabel = "slot-t"` on the debug build type there
-  instead of a string resource.
-- Port conflicts found in a trial cherry-pick onto `work/3.5.0-ff-music`:
-  - Reset Game (`6c312c42`): upstream already has `RetroCore::reset` /
-    `retro_reset` for the arcade machine's Reset; reuse it instead of duplicating
-    trait/FFI/libretro/mock code. Menu row moves to the end (222); review
-    `restart_machine` and new N64/fast-forward state.
-  - Pixel Bar (`e5ff6fd1`): hardest conflict; adapt `slot_edges` to upstream's
-    async `start_pixels` / `later_pictures` startup and renumber the value/menu
-    tables.
-  - Smart frame blending (`15a63563`), RA badge (`445b81a8`, `a9c5826a`), fanart
-    (`3aa5a64a`): small index/export/struct conflicts.
-  - RomM multi-file and RA tag (`79be2a75`, `75417c5a`): adapt to upstream's
-    arcade-set and ZIP-original changes in `RommGames.kt` / `RommDownload.kt`.
-  - Drop the battery test-fix half of `67f95e7c`; upstream fixed the same
-    `battery_writer.rs` temp-dir flake independently.
-- [ ] Rebase local commits onto upstream 3.5.0
-- [ ] Resolve 3.5.0 port conflicts and verify with tests and Android build
+  in `build.gradle.kts`; the `.diag` debug build now sets `appLabel = "slot-t"`
+  there instead of using a string resource.
+- Reset Game reused upstream's `RetroCore::reset` / `retro_reset` (adding only
+  audio clearing to `LibretroCore::reset`, the mock reset and the game session
+  reset). Its menu row moved to the end (222).
+- Pixel Bar was kept: `slot_edges` now follows upstream's async `start_pixels` /
+  `later_pictures` startup, its menu labels moved to 223-226, its settings keys
+  to 219-221, and its slot-edge test allows the Arcade bar's deeper dark base.
+- Smart frame blending added `SMART` and `IN-CORE` value names before Cart
+  Shadow, renumbering the derived constants and fixing the test core list.
+- RA badge, fanart, RomM multi-file downloads and the RomM RA tag merged with
+  upstream's 3.5.0 changes (`start_faces::Parts` face set, ArcadeSets,
+  ZIP-original handling and RA fields).
+- Dropped `67f95e7c` (battery test fix): upstream fixed the same
+  `battery_writer.rs` temp-dir flake independently.
+- [x] Rebase local commits onto upstream 3.5.0
+- [x] Resolve 3.5.0 port conflicts and verify with tests and Android build
