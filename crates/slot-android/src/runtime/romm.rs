@@ -30,6 +30,13 @@ const NAME_SCALE: f32 = 0.42;
 const GROW_S: f32 = 0.12;
 /// Statuses come from Android: short, plain text only on the GL thread.
 const MAX_TEXT: usize = 120;
+/// The systems' tabs on the page, in the order they are shown.
+const TAB_ORDER: [Platform; 18] = [
+    Platform::Gba, Platform::Gbc, Platform::Gb, Platform::Pokemini, Platform::Ngp,
+    Platform::Gg, Platform::Lynx, Platform::Ws, Platform::N64, Platform::Snes,
+    Platform::Nes, Platform::Sega32x, Platform::Md, Platform::Sms, Platform::Pce,
+    Platform::NeoGeo, Platform::Arcade, Platform::Pico8,
+];
 
 /// Requests to Android (RommPage.kt): open, server, labels, download, leave.
 pub(crate) static ROMM_REQUEST: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
@@ -403,7 +410,8 @@ impl Engine {
         }).cloned().collect();
         let any = !page.all.is_empty();
         let systems = systems_of(&shown, on_shelf);
-        let first = systems.iter().position(|s| !s.carts.is_empty());
+        let first = TAB_ORDER.into_iter().map(|p| p as usize)
+            .find(|&s| !systems[s].carts.is_empty());
         let mut freed = Vec::new();
         if let Some(page) = self.romm.as_mut() {
             freed.extend(page.faces.drain().map(|(_, (tex, _))| tex));
@@ -606,13 +614,18 @@ impl Engine {
             20 if page.cursor + cols < n => page.cursor += cols,
             20 if page.cursor / cols < n.saturating_sub(1) / cols => page.cursor = n - 1,
             102 | 103 => {
-                let count = page.systems.len();
-                if count == 0 { return; }
+                if page.systems.is_empty() { return; }
+                let count = TAB_ORDER.len();
                 let step = if code == 103 { 1 } else { count - 1 };
+                let mut at = TAB_ORDER.iter().position(|&p| p as usize == page.system).unwrap_or(0);
                 let mut next = page.system;
                 for _ in 0..count {
-                    next = (next + step) % count;
-                    if !page.systems[next].carts.is_empty() { break; }
+                    at = (at + step) % count;
+                    let candidate = TAB_ORDER[at] as usize;
+                    if page.systems.get(candidate).is_some_and(|s| !s.carts.is_empty()) {
+                        next = candidate;
+                        break;
+                    }
                 }
                 if next != page.system {
                     page.tab_slide=Some((Instant::now(),if code==103 {1.0}else{-1.0}));
@@ -723,9 +736,11 @@ impl Engine {
         let Some(page) = self.romm.as_ref() else { return };
         let mut texts: Vec<(String, bool)> = vec![("ROMM".into(), true), ("SELECTED".into(), true),
             ("ON SHELF".into(), true)];
-        for (s, system) in page.systems.iter().enumerate() {
+        for &platform in &TAB_ORDER {
+            let s = platform as usize;
+            let Some(system) = page.systems.get(s) else { continue };
             let n = system.carts.len();
-            if n > 0 { texts.push((format!("{} {n}", cart_studio::platform_key(Platform::ALL[s])), s == page.system)); }
+            if n > 0 { texts.push((format!("{} {n}", cart_studio::platform_key(platform)), s == page.system)); }
         }
         if let Some(status) = &page.status { texts.push((status.clone(), true)); }
         if let Some(note) = corner_note(page) { texts.push((note, false)); }
@@ -768,10 +783,12 @@ impl Engine {
             out.push(Draw::Tex { x: width - 32.0 - dw, y: title_mid - dh / 2.0, w: dw, h: dh, tex, alpha: 0.8 * fade });
         }
         // The systems, the chosen one lit, between L1 and R1.
-        let tabs: Vec<(bool, slot_gfx::TexId, f32, f32)> = page.systems.iter().enumerate().filter_map(|(s, system)| {
+        let tabs: Vec<(bool, slot_gfx::TexId, f32, f32)> = TAB_ORDER.iter().filter_map(|&platform| {
+            let s = platform as usize;
+            let system = page.systems.get(s)?;
             let n = system.carts.len();
             if n == 0 { return None; }
-            face(&format!("{} {n}", cart_studio::platform_key(Platform::ALL[s])), s == page.system)
+            face(&format!("{} {n}", cart_studio::platform_key(platform)), s == page.system)
                 .map(|(tex, w, h)| (s == page.system, tex, w as f32 * 0.5, h as f32 * 0.5))
         }).collect();
         self.draw_system_tabs(out, &tabs, TABS_Y, fade);
@@ -1186,6 +1203,19 @@ mod tests {
             region: String::new(), version: String::new(), favorite: false, retroachievements: false,
             ra_hash: String::new(),
         }
+    }
+
+    #[test]
+    fn the_tabs_are_in_their_order() {
+        assert_eq!(TAB_ORDER.map(|p| p.dir_name()), [
+            "GBA", "GBC", "GB", "POKEMINI", "NGP", "GG", "LYNX", "WS", "N64", "SNES",
+            "NES", "32X", "MD", "SMS", "PCE", "NEOGEO", "ARCADE", "PICO8",
+        ]);
+        assert_eq!(TAB_ORDER.len(), Platform::EMULATED.len());
+        for platform in Platform::EMULATED {
+            assert!(TAB_ORDER.contains(&platform), "{platform:?} has no tab");
+        }
+        assert!(!TAB_ORDER.contains(&Platform::Android));
     }
 
     #[test]
