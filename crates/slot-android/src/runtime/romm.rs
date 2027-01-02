@@ -1215,6 +1215,12 @@ mod tests {
     }
 
     #[test]
+    fn the_shelves_use_the_same_order() {
+        let expected: Vec<Platform> = TAB_ORDER.into_iter().chain([Platform::Android]).collect();
+        assert_eq!(crate::organizer::DEFAULT_SYSTEMS.as_slice(), expected.as_slice());
+    }
+
+    #[test]
     fn the_tabs_are_in_their_order() {
         assert_eq!(TAB_ORDER.map(|p| p.dir_name()), [
             "GBA", "GBC", "GB", "POKEMINI", "NGP", "GG", "LYNX", "WS", "N64", "SNES",

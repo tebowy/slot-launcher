@@ -18,7 +18,7 @@ impl Engine {
     fn rack_name(index: usize) -> &'static str {
         match index {
             RECENTS_RACK => "RECENTS",
-            FAVORITES_RACK => "FAVORITES",
+            FAVORITES_RACK => "FAVOURITES",
             VIDEO_RACK => "Game Boy Advance Video",
             TEST_RACK => "3.0 TEST",
             i => Platform::ALL.get(i).map_or("", |p| p.name()),

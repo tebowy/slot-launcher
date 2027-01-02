@@ -7,7 +7,7 @@ use slot_ui::{
 fn complete_slot_system_names_never_clip_to_game_boy() {
     let font = slot_ui::text::label_font().expect("official Slot label font");
     let px = 16.0 * PLATFORM_NAME_SCALE as f32;
-    for name in ["Game Boy Advance", "Game Boy", "Game Boy Color", "Recents", "Favorites"] {
+    for name in ["Game Boy Advance", "Game Boy", "Game Boy Color", "Recents", "Favourites"] {
         let face = platform_name_face(name);
         let layout = slot_ui::text::fit(font, name, face.w as f32, 1, px, px);
         assert_eq!(layout.lines, vec![name.to_uppercase()], "{name} was truncated");

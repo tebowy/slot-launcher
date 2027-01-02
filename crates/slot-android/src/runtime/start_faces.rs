@@ -185,7 +185,7 @@ fn names(gpu: &mut TextureBatch) -> Names {
     let recents_platform_face=Printed::new(
         gpu.create_face(&recent_label),
         recent_label.w);
-    let favorites_label=platform_name_face("FAVORITES");
+    let favorites_label=platform_name_face("FAVOURITES");
     let favorites_platform_face=Printed::new(
         gpu.create_face(&favorites_label),
         favorites_label.w);

@@ -262,15 +262,14 @@ impl Collection {
     }
 }
 
-/// slot.'s own order of the systems (Siham 2026-12-10), the shelves' and
-/// Settings > Systems': each maker's newest first, Nintendo's Game Boys and
-/// home consoles, Sega's, SNK's, the arcade, NEC's, then Atari, Bandai, the Pokemon
-/// mini, PICO-8, Android.
+/// slot.'s own order of the systems, the shelves' and Settings > Systems',
+/// the same as the RomM page's tabs (`runtime::romm::TAB_ORDER`) with
+/// Android last.
 pub const DEFAULT_SYSTEMS: [Platform; Platform::ALL.len()] = [
-    Platform::Gba, Platform::Gbc, Platform::Gb, Platform::N64, Platform::Snes, Platform::Nes,
-    Platform::Sega32x, Platform::Md, Platform::Sms, Platform::Gg, Platform::Ngp, Platform::NeoGeo,
-    Platform::Arcade, Platform::Pce, Platform::Lynx, Platform::Ws, Platform::Pokemini, Platform::Pico8,
-    Platform::Android,
+    Platform::Gba, Platform::Gbc, Platform::Gb, Platform::Pokemini, Platform::Ngp,
+    Platform::Gg, Platform::Lynx, Platform::Ws, Platform::N64, Platform::Snes,
+    Platform::Nes, Platform::Sega32x, Platform::Md, Platform::Sms, Platform::Pce,
+    Platform::NeoGeo, Platform::Arcade, Platform::Pico8, Platform::Android,
 ];
 
 /// Every system, saved order first then slot.'s own, with `shown` put in

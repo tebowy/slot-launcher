@@ -1139,7 +1139,7 @@ impl Engine {
 
     /// One more of the faces every Shelves page shows; false once all are made.
     fn make_shelves_face(&mut self) -> bool {
-        let names = Platform::ALL.iter().map(|p| p.name()).chain(["RECENTS", "FAVORITES", "GBA Video"]);
+        let names = Platform::ALL.iter().map(|p| p.name()).chain(["RECENTS", "FAVOURITES", "GBA Video"]);
         if let Some(name) = names.into_iter().nth(self.shelves_grid.labels.len()) {
             let face = quick_value_face(name, true);
             self.shelves_grid.labels.push((self.gpu.create_face(&face), face.w, face.h));
@@ -2079,7 +2079,7 @@ mod tests {
     #[test]
     fn slots_own_order_holds_every_system_once() {
         let mut order = crate::organizer::DEFAULT_SYSTEMS.to_vec();
-        assert_eq!(order[..6], [Platform::Gba, Platform::Gbc, Platform::Gb, Platform::N64, Platform::Snes, Platform::Nes]);
+        assert_eq!(order[..6], [Platform::Gba, Platform::Gbc, Platform::Gb, Platform::Pokemini, Platform::Ngp, Platform::Gg]);
         assert_eq!(order.last(), Some(&Platform::Android));
         order.sort_by_key(|p| *p as usize);
         assert_eq!(order, Platform::ALL);
