@@ -22,7 +22,7 @@ const GB_SPIN_OFFS: [&str; 7] = ["PIN", "PUZ", "CARD", "TCG", "POKEMONPC", "POKE
 
 /// `code`: the GBA header's 4-letter game code. `gb_title`: the Game Boy
 /// header's title, its first 11 bytes (Red is "POKEMON RED", Gold
-/// "POKEMON_GLD", Crystal "PM_CRYSTAL").
+/// "POKEMON_GLD", Crystal "PM_CRYSTAL", Polished Crystal "PKPCRYSTAL").
 pub fn plays(platform: Platform, code: &str, gb_title: &str) -> bool {
     match platform {
         Platform::Gba => {
@@ -30,7 +30,9 @@ pub fn plays(platform: Platform, code: &str, gb_title: &str) -> bool {
         }
         Platform::Gb | Platform::Gbc => {
             let title = gb_title.trim().to_ascii_uppercase();
-            (title.starts_with("POKEMON") || title.starts_with("PM_CRYSTAL"))
+            (title.starts_with("POKEMON")
+                || title.starts_with("PM_CRYSTAL")
+                || title.starts_with("PKPCRYSTAL"))
                 && !GB_SPIN_OFFS.iter().any(|spin| title.contains(spin))
         }
         _ => false,
@@ -47,7 +49,7 @@ mod tests {
             assert!(plays(Platform::Gba, code, ""), "{code}");
         }
         for title in ["POKEMON RED", "POKEMON BLU", "POKEMON YEL", "POKEMON_GLD",
-                      "POKEMON_SLV", "PM_CRYSTAL", "pokemon red", "POKEMON GRE"] {
+                      "POKEMON_SLV", "PM_CRYSTAL", "PKPCRYSTAL", "pokemon red", "POKEMON GRE"] {
             assert!(plays(Platform::Gb, "", title), "{title}");
             assert!(plays(Platform::Gbc, "", title), "{title}");
         }
