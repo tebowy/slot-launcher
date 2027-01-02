@@ -22,7 +22,7 @@ task test:tools                # the Python tools' tests
 task fmt:check                 # formatting
 ```
 
-The runtime and game session tests (`--features runtime-tests`) open a real GL ES context through EGL. Without a GPU, set `LIBGL_ALWAYS_SOFTWARE=1`. They take a few minutes.
+The runtime and game session tests (`--features runtime-tests`) open a real GL ES context through EGL. Without a GPU, set `LIBGL_ALWAYS_SOFTWARE=1`. They take a few minutes. On a Mac, run the Linux-only EGL tests in the persistent Apple `container` described in `AGENTS.md`; `task test` is meant for a Linux host, or for that container.
 
 A test that names a bug says what the player saw. When you fix a bug, add the test that would have caught it.
 

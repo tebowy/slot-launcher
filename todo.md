@@ -239,3 +239,20 @@ Done on branch `local-3.5.0`, based on tag `v3.5.0`, keeping upstream identity
   `battery_writer.rs` temp-dir flake independently.
 - [x] Rebase local commits onto upstream 3.5.0
 - [x] Resolve 3.5.0 port conflicts and verify with tests and Android build
+
+## 9. Local Linux test container
+
+- Linux-only Rust tests (`--features runtime-tests`, EGL/Mesa, `slot-retro`'s
+  `hw_render_gl`) run in the persistent Apple `container` `slot-tests`:
+  Debian 13 trixie arm64, Rust 1.96, Mesa software EGL, Cargo target
+  `/root/slot-target`, repo bind-mounted at the same absolute path.
+- Start it with `container start slot-tests` and run tests with:
+
+  ```sh
+  container exec -w /Users/anon/src/agents/retroid/clones/slot-for-android \
+    slot-tests cargo test --locked --features runtime-tests -p slot-android --lib
+  ```
+
+  See `AGENTS.md` for the recreation commands.
+- OrbStack's arm64 `ubuntu` VM is retired. Keep its amd64 VM only for
+  Rosetta 2 / x86_64-bound builds that cannot run natively on this Mac.

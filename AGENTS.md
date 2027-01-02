@@ -16,7 +16,7 @@ Changing any of these would make a different app, or lose players' data:
 - Commit messages, code, comments and docs are in English.
 - Work on a branch and push the branch. Never push or merge to `main` yourself.
 - Don't add tool attribution anywhere: commits, branch names, files, changelogs or release notes. That means no `Co-Authored-By` trailer, no session links and no "generated with" lines.
-- Run `task test` and `task fmt:check` before pushing. The Android build must have no warnings.
+- Run `task test` (on Linux or in the Mac container below) and `task fmt:check` before pushing. The Android build must have no warnings.
 
 ## Releases
 
@@ -41,13 +41,46 @@ Changing any of these would make a different app, or lose players' data:
 
 ## Building on this Mac
 
-The repo is shared into OrbStack's Linux VM at the same absolute path.
+The repo is shared into a persistent Debian 13 (trixie) arm64 Apple
+`container` named `slot-tests` at the same absolute path. It caches Rust 1.96,
+the Cargo registry, the build target (`CARGO_TARGET_DIR=/root/slot-target`)
+and Mesa. The container is stopped when unused; start it when needed:
 
-- Desktop Rust tests run natively on macOS with `task test`, except the `runtime-tests` suite: `TestEgl` and those tests are gated to Linux, so they do not compile on Darwin. `cargo` on PATH is Homebrew's; the pinned 1.96 toolchain is in `~/.rustup/toolchains/1.96-aarch64-apple-darwin/bin`.
-- Runtime tests run in the OrbStack arm64 VM `ubuntu` (Rust 1.96 and `libegl-dev` are installed there):
-  `orb run -m ubuntu bash -c 'cd /Users/anon/src/agents/retroid/clones/slot-for-android && cargo test --locked -p slot-android --features runtime-tests --lib'`
-  (set `LIBGL_ALWAYS_SOFTWARE=1` if Mesa has no display; the suite takes about 4 minutes.)
-- The debug APK builds natively on the Mac, with no Linux VM. The NDK's `darwin-x86_64` prebuilt toolchain runs under Rosetta. Set the toolchain, SDK and JDK first, then run the build script:
+```sh
+container start slot-tests
+```
+
+If it is gone, recreate it:
+
+```sh
+container run -d --name slot-tests --cpus 8 --memory 8G \
+  -e PATH=/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  -e CARGO_TARGET_DIR=/root/slot-target \
+  -v /Users/anon/src/agents/retroid/clones/slot-for-android:/Users/anon/src/agents/retroid/clones/slot-for-android \
+  debian:stable-slim sleep infinity
+container exec slot-tests sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y build-essential curl ca-certificates libegl-dev libegl1 libegl-mesa0 libgl1-mesa-dri libgl-dev libgles-dev libgles2 mesa-libgallium libglx-mesa0 pkg-config python3'
+container exec slot-tests sh -c 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.96 --profile minimal -c rustfmt -c clippy'
+```
+
+- Run the Rust tests in the container; the EGL tests (`--features
+  runtime-tests` and `slot-retro`'s `hw_render_gl`) are Linux-only and do not
+  compile on Darwin. Mesa's software EGL works headless, with no
+  `LIBGL_ALWAYS_SOFTWARE` needed; the runtime suite takes about 7 minutes.
+
+  ```sh
+  container exec -w /Users/anon/src/agents/retroid/clones/slot-for-android \
+    slot-tests cargo test --locked -p slot-android --features runtime-tests --lib
+  ```
+
+- The non-EGL desktop tests still run natively on macOS (`cargo test --locked
+  -p slot-android --lib`, `slot-ui`, `slot-achievements`, etc.). `cargo` on
+  PATH is Homebrew's; the pinned 1.96 toolchain is in
+  `~/.rustup/toolchains/1.96-aarch64-apple-darwin/bin`.
+- OrbStack's arm64 `ubuntu` VM is retired. Keep OrbStack's amd64 VM only for
+  Rosetta 2 / x86_64-bound builds that cannot run natively on this Mac.
+- The debug APK builds natively on the Mac, with no Linux VM. The NDK's
+  `darwin-x86_64` prebuilt toolchain runs under Rosetta. Set the toolchain, SDK
+  and JDK first, then run the build script:
 
   ```sh
   export PATH="$HOME/.rustup/toolchains/1.96-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$PATH"
