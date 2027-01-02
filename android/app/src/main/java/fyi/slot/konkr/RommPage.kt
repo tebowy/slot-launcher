@@ -24,8 +24,11 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
         const val FILTER_SEARCH = "romm_filter_search"
         const val FILTER_REGION = "romm_filter_region"
         const val FILTER_OFFICIAL = "romm_filter_official"
+        const val FILTER_UNOFFICIAL = "romm_filter_unofficial"
+        const val FILTER_RETROACHIEVEMENTS = "romm_filter_retroachievements"
         const val FILTER_HIDE_SHELF = "romm_filter_hide_shelf"
         const val FILTER_FAVORITES = "romm_filter_favorites"
+        val TYPES = listOf("All games", "Official only", "Unofficial only", "RetroAchievements only")
         val REGIONS = listOf("All", "USA", "Europe", "Japan", "World")
         // nativeRommStatus kinds, as runtime/romm.rs reads them.
         const val LOADING = 0
@@ -410,6 +413,8 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
             .put("search", p.getString(FILTER_SEARCH, "").orEmpty())
             .put("region", p.getString(FILTER_REGION, "").orEmpty())
             .put("official", p.getBoolean(FILTER_OFFICIAL, false))
+            .put("unofficial", p.getBoolean(FILTER_UNOFFICIAL, false))
+            .put("retroachievements", p.getBoolean(FILTER_RETROACHIEVEMENTS, false))
             .put("hide_shelf", p.getBoolean(FILTER_HIDE_SHELF, false))
             .put("favorites", p.getBoolean(FILTER_FAVORITES, false))
             .toString()
@@ -421,7 +426,12 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
         if (form?.isShowing() == true) return
         val p = prefs()
         var region = REGIONS.indexOf(p.getString(FILTER_REGION, "").orEmpty().ifEmpty { "All" }).coerceAtLeast(0)
-        var official = p.getBoolean(FILTER_OFFICIAL, false)
+        var type = when {
+            p.getBoolean(FILTER_RETROACHIEVEMENTS, false) -> 3
+            p.getBoolean(FILTER_UNOFFICIAL, false) -> 2
+            p.getBoolean(FILTER_OFFICIAL, false) -> 1
+            else -> 0
+        }
         var hideShelf = p.getBoolean(FILTER_HIDE_SHELF, false)
         var onlyFavorites = p.getBoolean(FILTER_FAVORITES, false)
         var cleared = false
@@ -434,7 +444,9 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
                 prefs().edit()
                     .putString(FILTER_SEARCH, words)
                     .putString(FILTER_REGION, if (cleared || region == 0) "" else REGIONS[region])
-                    .putBoolean(FILTER_OFFICIAL, !cleared && official)
+                    .putBoolean(FILTER_OFFICIAL, !cleared && type == 1)
+                    .putBoolean(FILTER_UNOFFICIAL, !cleared && type == 2)
+                    .putBoolean(FILTER_RETROACHIEVEMENTS, !cleared && type == 3)
                     .putBoolean(FILTER_HIDE_SHELF, !cleared && hideShelf)
                     .putBoolean(FILTER_FAVORITES, !cleared && onlyFavorites)
                     .apply()
@@ -445,7 +457,7 @@ internal class RommPage(private val activity: MainActivity, private val romRoot:
         search = dialog.addInput("SEARCH", "Type a name, or part of it")
         search.setText(p.getString(FILTER_SEARCH, "").orEmpty())
         dialog.addChoice("REGION", REGIONS, region) { region = it }
-        dialog.addChoice("TYPE", listOf("All games", "Official only"), if (official) 1 else 0) { official = it == 1 }
+        dialog.addChoice("TYPE", TYPES, type) { type = it }
         dialog.addChoice("ON MY SHELF", listOf("Show", "Hide"), if (hideShelf) 1 else 0) { hideShelf = it == 1 }
         dialog.addChoice("FAVORITES", listOf("All games", "RomM favorites only"), if (onlyFavorites) 1 else 0) {
             onlyFavorites = it == 1

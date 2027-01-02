@@ -105,6 +105,13 @@ pub(crate) struct RommFilter {
     /// beta, demo or fan translation.
     #[serde(default)]
     pub official: bool,
+    /// Only hacks, aftermarket or homebrew, unlicensed, pirate, prototype,
+    /// beta, demo or fan translation.
+    #[serde(default)]
+    pub unofficial: bool,
+    /// Only games RomM matched in RetroAchievements.
+    #[serde(default)]
+    pub retroachievements: bool,
     /// Not the games already on the shelf.
     #[serde(default)]
     pub hide_shelf: bool,
@@ -120,6 +127,8 @@ impl RommFilter {
         if self.hide_shelf && on_shelf { return false; }
         if self.favorites && !entry.favorite { return false; }
         if self.official && !is_official(&entry.title) { return false; }
+        if self.unofficial && is_official(&entry.title) { return false; }
+        if self.retroachievements && !entry.retroachievements { return false; }
         if !self.region.is_empty() && !in_region(&entry.title, &entry.region, &self.region) { return false; }
         let words = folded(&self.search);
         if !words.is_empty() {
@@ -1314,6 +1323,17 @@ mod tests {
         let mut fav = crash.clone();
         fav.favorite = true;
         assert!(f.keeps(&fav, false));
+        f = RommFilter { official: true, ..Default::default() };
+        assert!(f.keeps(&crash, false));
+        assert!(!f.keeps(&entry(3, "GBA", "Crash Bandicoot (Hack)"), false));
+        f = RommFilter { unofficial: true, ..Default::default() };
+        assert!(!f.keeps(&crash, false));
+        assert!(f.keeps(&entry(3, "GBA", "Crash Bandicoot (Hack)"), false));
+        f = RommFilter { retroachievements: true, ..Default::default() };
+        assert!(!f.keeps(&crash, false));
+        let mut supported = crash.clone();
+        supported.retroachievements = true;
+        assert!(f.keeps(&supported, false));
     }
 
     #[test]
